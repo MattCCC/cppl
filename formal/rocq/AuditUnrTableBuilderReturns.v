@@ -338,6 +338,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.next_in_run
   NativeUnrTableBuilderReturns.advance_literal
   NativeUnrTableBuilderReturns.table_from_checked_inputs
+  NativeUnrTableBuilderReturns.charge_after_entry
+  NativeUnrTableBuilderReturns.delivery_before_insertion
   NativeUnrTableBuilderReturns.table_after_initial_reads
   NativeUnrTableBuilderReturns.put_before_client
   NativeUnrTableBuilderReturns.active_put

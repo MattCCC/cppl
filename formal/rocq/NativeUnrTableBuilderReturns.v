@@ -18741,6 +18741,111 @@ Proof.
       Beg Call Past View (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Link Find Text Owned).
 Qed.
 
+From CppL Require NativeUnrTableChecking.
+
+(* The charge has an actual predecessor in the routed trace. The same
+   first system argument works at that prefix even when its donor is known. *)
+Lemma charge_after_entry : forall ctx im init n, let i := Check ctx im in
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre r v e t w E mem l x ds, List.length pre < n ->
+  runs (initial i init) pre (r,v) -> NativeUnrTableRouting.stepP (r,v) = Some (e,(t,w)) ->
+  copying t w = Some (E,mem,l,x,ds) -> ~ ~ NativeUnrCheckInputs.settled_load i init pre (r,v).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Step Copy No.
+  destruct (fst (snd t)) as [[p j]|] eqn:From;[|unfold copying in Copy;rewrite From in Copy;discriminate].
+  destruct (NativeUnrTableChecking.load_source _ _ _ _ _ _ _ Step From)
+    as (b & site & a & notes & u & ticks & F & tau & q & f & K & own & h & value & -> & Read & Hit).
+  destruct (NativeUnrTableChecking.read_next _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Read Hit Step)
+    as [Same [-> | ->]];unfold copying in Copy;rewrite From in Copy;[|discriminate].
+  cbn [A.outside A.active fst snd] in Copy.
+  destruct (f value) eqn:Ask;try discriminate.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i)) (begun i init)
+    (Stay _ _ _ _) (Nat.lt_le_incl _ _ Lt) (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
+    as (pi & before & Past & View & _).
+  set (raw := (F,(tau,NativeUnrBufferHost.PRunning (Load q f) K own h))) in *.
+  destruct ticks as [|m].
+  2: { change (a = raw /\ P.pending i raw (S m) before) in View.
+       destruct (P.pending_tick _ _ _ _ (proj2 View)) as (y & Tick & _).
+       apply non_table_step_exact in Tick. destruct Tick as [_ Bad].
+       destruct (NativeUnrTableChecking.read_step F tau q f K own h value p j Read Hit) as [Ok|Faulted];
+         unfold raw in Bad;[rewrite Ok in Bad|rewrite Faulted in Bad];discriminate. }
+  change (B.observes i a before /\ a = raw /\ notes = []) in View.
+  destruct View as [Base [-> ->]]. unfold raw in *.
+  pose proof (proj1 Base) as Env. cbn [fst] in Env. subst F.
+  pose proof (running_source i tau own h (Load q f) K before Base) as Eq. subst before.
+  assert (Request : requests_rows i init (List.length pre) (fst r) (Load q f) (src own h)).
+  { destruct (acquiring_load _ _ _ r b site u _ _ _ _ _ _ _ _ _ _ _ Ready Past Base Read Hit Ask)
+      as (Move & Due & Seen).
+    eexists value,p,j,_,_,pre,r,_,_,_,tau,own,h,K.
+    split;[exact Read|]. split;[exact Hit|]. split;[exact Ask|]. split.
+    - intro Check. exact (no_input_copy _ _ _ _ _ _ _ _ _ _ Check Base Read Hit).
+    - split;[reflexivity|]. split;[exact Run|]. split;[exact Move|]. split;[reflexivity|].
+      exact (conj Due (conj eq_refl Seen)). }
+  destruct (NativeUnrCheckCaller.first_translation i init Ready Ow Fit I pre r b site u tau (Load q f) K own h Run Request)
+    as (prev & s & prefix & ev & post & path & picks & id & args & k & J & held & storage &
+      Cut & Start & Rest & Walk & Reached & Seen & Kept & Bound & Id).
+  refine (NativeUnrCheckInputs.request_settled ctx im init pre r b site u tau (Load q f) K own h
+    Ready Ow Fit (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Request
+    (fun earlier Short => Prior earlier (Nat.lt_trans _ _ _ Short Lt)) (fun _ _ _ => No)
+    prefix ev post prev false s path picks held storage id args k J Cut Start Rest Reached Seen Kept Bound
+    (NativeUnrCheckCaller.entered_call i init path picks held storage id args k J Ow I Reached Seen Kept Bound)
+    (or_introl (conj Id (conj eq_refl Walk))) _).
+  discriminate.
+Qed.
+Definition insertion_prefix i init es z :=
+  exists pre y post,
+    es = pre ++ post /\ runs (initial i init) pre y /\ runs y post z /\
+    NativeUnrCheckInputs.accepted_put i init pre y /\
+    (post = [] \/ NativeUnrCheckInputs.settled_load i init pre y).
+
+Definition local_delivery i init es :=
+  exists prefix entry suffix picks own h K k tree front r v e t w post,
+    es = prefix ++ suffix /\ runs (initial i init) prefix entry /\
+    NativeUnrTableRequests.at_client entry (at_host i picks own h (Begin (enc_expression [] 0) k) K) /\
+    outgoing (fst (fst entry)) = Some tree /\ tree <> Leaf /\
+    prefix = front ++ e::post /\ runs (initial i init) front (r,v) /\
+    NativeUnrTableRouting.stepP (r,v) = Some (e,(t,w)) /\ runs (t,w) post entry /\
+    NativeUnrCheckSlots.retained_until tree (t,w) post /\
+    NativeUnrCheckSlots.released_local r v e t tree /\
+    forall early y, runs (initial i init) early y -> List.length early <= List.length prefix ->
+      detached (fst (fst y)) = Leaf -> List.length early <= List.length front.
+
+Lemma delivery_before_insertion : forall ctx im init es z history, let i := Check ctx im in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> runs (initial i init) es z ->
+  earlier_delivery i init es z history -> ~ insertion_prefix i init es z -> local_delivery i init es.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Run (_ & _ & _ & _ & _ & Cases) Missing.
+  assert (Origin : exists prefix entry suffix picks own h K k,
+      es = prefix ++ suffix /\ runs (initial i init) prefix entry /\
+      NativeUnrTableRequests.at_client entry (at_host i picks own h (Begin (enc_expression [] 0) k) K) /\
+      detached_from i init prefix entry 0).
+  { destruct Cases as [(prefix & entry & suffix & picks & own & h & K & k & dest &
+      Cut & Beg & _ & At & _ & _ & _ & _ & Tree)|
+      (d & prefix & post & data & site & picks & own & h & K & k & Cut & Beg & _ & Tree)].
+    - exists prefix,entry,suffix,picks,own,h,K,k. exact (conj Cut (conj Beg (conj At Tree))).
+    - eexists prefix,_,_,picks,own,h,K,k.
+      exact (conj Cut (conj Beg (conj (ex_intro _ site eq_refl) Tree))). }
+  destruct Origin as (prefix & entry & suffix & picks & own & h & K & k & Cut & Beg & At &
+    tree & front & r & v & e & t & w & post & Out & Nonempty & Part & _ & Head & Step & Tail & Held & How & Last).
+  exists prefix,entry,suffix,picks,own,h,K,k,tree,front,r,v,e,t,w,post.
+  do 10 (split;[assumption|]). split;[|exact Last].
+  destruct How as [(E & mem & l & x & ds & pre & r0 & v0 & j & rs & store & src0 & orig &
+      Split & Start & Access & Copy & _)|Local];[|exact Local].
+  exfalso.
+  assert (Full : es = pre ++ j :: e :: (post ++ suffix)).
+  { rewrite Cut,Part,Split,<- !app_assoc. reflexivity. }
+  destruct (between_prefixes _ _ _ Start es z (j::e::post++suffix) [] Run
+    ltac:(rewrite Full,length_app;lia) ltac:(now rewrite <- Full,app_nil_r))
+    as (rest & Eq & Rem).
+  rewrite app_nil_r in Eq. subst rest.
+  refine (charge_after_entry ctx im init (List.length es) Ready Ow Fit Earlier Prior
+    pre r0 v0 j r v E mem l x ds ltac:(rewrite Full,length_app;cbn [List.length];lia) Start Access Copy _).
+  intro Active. apply Missing. exists pre,(r0,v0),(j::e::post++suffix).
+  refine (conj Full (conj Start (conj Rem (conj _ (or_intror Active))))).
+  destruct Active as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Put). exact Put.
+Qed.
+
 Theorem table_after_initial_reads :
   (forall ctx im init, let i := Check ctx im in ready i ->
    NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
@@ -18765,7 +18870,9 @@ Theorem table_after_initial_reads :
    client_terminal i init n z p NativeUnrTableFactorSave.after_payment ->
    ((NativeUnrCheckInputs.accepted_put i init es z /\ returned_put i init es z) \/
       (at_table p = true /\ earlier_delivery i init es z
-        (fun size => NativeUnrCheckResume.ordinary_translation i init es z d (List.length es - size)))) ->
+        (fun size => NativeUnrCheckResume.ordinary_translation i init es z d (List.length es - size)) /\
+       ((insertion_prefix i init es z /\ returned_put i init es z) \/
+        (~ insertion_prefix i init es z /\ local_delivery i init es)))) ->
    False) ->
   m7 sorted_table.
 Proof.
@@ -18782,11 +18889,22 @@ Proof.
         Ready Ow Fit Earlier I Read Hit Ask).
     + left. split;[|exact (Put (NativeUnrCheckInputs.settled_put _ _ _ _ Paid))].
       destruct Paid as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Accepted). exact Accepted.
-  - intros Table Late At Active. apply Close.
-    + right. exact (conj Table (conj Late (conj At Active))).
-    + apply (table_terminal _ _ _ Ready Ow Fit Earlier).
-      change ((if at_table p then Some p else None) = Some p). now rewrite Table.
-    + destruct (active_put _ _ _ _ _ _ Active) as [Known|Old].
-      * left. exact (conj Known (Put (NativeUnrCheckInputs.accepted_builder_put _ _ _ _ Known))).
-      * right. exact (conj Table Old).
+  - intros Table Late At Active.
+    assert (Call : calling (snd z) = Some p).
+    { change ((if at_table p then Some p else None) = Some p). now rewrite Table. }
+    specialize (Close (or_intror (conj Table (conj Late (conj At Active))))
+      (table_terminal _ _ _ Ready Ow Fit Earlier _ _ _ Call)).
+    destruct (active_put _ _ _ _ _ _ Active) as [Known|Old].
+    + apply Close. left. exact (conj Known (Put (NativeUnrCheckInputs.accepted_builder_put _ _ _ _ Known))).
+    + assert (Absent : ~ insertion_prefix i init es z).
+      { intro Paid. apply Close. right. split;[exact Table|]. split;[exact Old|]. left. split;[exact Paid|].
+        apply Put. destruct Paid as (pre & y & post & Cut & _ & RunPost & Accepted & _).
+        destruct (NativeUnrCheckInputs.accepted_builder_put _ _ _ _ Accepted) as
+          (front & node & e & rest & rho & owner & out & J & a & field & key & idx & k &
+            Start & Beg & Rest & Here & Kind).
+        exists front,node,e,(rest ++ post),rho,owner,out,J,a,field,key,idx,k.
+        split;[now rewrite Cut,Start,<- app_assoc|]. split;[exact Beg|].
+        exact (conj (routed_join _ _ _ _ _ Rest RunPost) (conj Here Kind)). }
+      apply Close. right. split;[exact Table|]. split;[exact Old|]. right.
+      exact (conj Absent (delivery_before_insertion ctx im init es z _ Ready Ow Fit Earlier Prior Run Old Absent)).
 Qed.
