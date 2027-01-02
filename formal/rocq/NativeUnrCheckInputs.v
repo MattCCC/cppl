@@ -2684,11 +2684,15 @@ Definition charged_copies i init es z :=
       exists data rest, let mid := (data,(A.outside false site final,0)) in
         tail = bill ++ rest /\ runs start bill mid /\ runs mid rest z.
 
-Lemma settled_crossings : forall i init es z tau own h q f K,
+Lemma terminal_cache : forall i init es z tau own h q f K,
   settled_load i init es z ->
   NativeUnrTableRequests.at_client z (at_host i tau own h (Load q f) K) ->
   ~ NativeUnrTableRowAccess.row_origin i init (List.length es) (fst (fst z)) (Load q f) (src own h) ->
-  charged_copies i init es z.
+  exists active, NativeUnrCheckCache.cache_birth i init es z active /\
+    ~ known_copy i init es z active es (fst (fst z)) (src own h) q f /\
+    forall g j, q = cache_item active g j ->
+      ~ NativeUnrTableRevisit.cache_history i init (List.length es) (fst (fst z)) (src own h) active ->
+      NativeUnrCheckCache.cache_edit i init es z active.
 Proof.
   intros * (_ & _ & _ & _ & Cache & _) End Missing.
   destruct Cache as (R & b & site & u & rho & q' & g & J & owner & out & Eq & active & Birth & Live).
@@ -2696,17 +2700,33 @@ Proof.
   { destruct End as [label At]. rewrite Eq in At. injection At. intros. repeat split;assumption. }
   destruct Same as (-> & -> & -> & -> & -> & ->).
   exists active. split;[exact Birth|].
+  split.
+  - intro Known. apply Missing. rewrite Eq in Known,Live|-*.
+    exact (known_origin i init es R b site u tau own h q f K active
+      (fun g j Hit => proj1 (Live g j Hit)) Known).
+  - intros stamp index Hit Lost. rewrite Eq in Live,Missing,Lost|-*.
+    destruct (proj2 (Live stamp index Hit) Missing) as [(_ & _ & _ & Edit)|[History _]];
+      [exact Edit|contradiction].
+Qed.
+
+Lemma settled_crossings : forall i init es z tau own h q f K,
+  settled_load i init es z ->
+  NativeUnrTableRequests.at_client z (at_host i tau own h (Load q f) K) ->
+  ~ NativeUnrTableRowAccess.row_origin i init (List.length es) (fst (fst z)) (Load q f) (src own h) ->
+  charged_copies i init es z.
+Proof.
+  intros * Paid End Missing.
+  destruct (terminal_cache _ _ _ _ _ _ _ _ _ _ Paid End Missing) as (active & Birth & Absent & _).
+  exists active. split;[exact Birth|].
   intros pre r mark picks held mem F p read tail n ds final first start bill Cut Prefix Run Known Walk.
   apply (payment_prefix _ _ _ _ _ _ _ _ End _ _ _ _ Walk _ _ _ Run).
   intros ->. rewrite app_nil_r in Cut. subst pre.
   assert (At : start = z) by now inversion Run.
-  rewrite Eq in At. unfold start,first in At.
-  assert (Same : r = R /\ picks = tau /\ held = own /\ mem = h /\ F = K /\ p = q /\ read = f).
-  { injection At. intros. repeat split;assumption. }
-  destruct Same as (-> & -> & -> & -> & -> & -> & ->).
-  apply Missing. rewrite Eq in Known,Live|-*.
-  exact (known_origin i init es R b site u tau own h q f K active
-    (fun g j Hit => proj1 (Live g j Hit)) Known).
+  destruct End as [label Site]. rewrite <- At in Site.
+  assert (Same : picks = tau /\ held = own /\ mem = h /\ F = K /\ p = q /\ read = f).
+  { unfold start,first in Site. injection Site. intros. repeat split;assumption. }
+  destruct Same as (-> & -> & -> & -> & -> & ->).
+  apply Absent. rewrite <- At in Known|-*. exact Known.
 Qed.
 
 From CppL Require NativeUnrTableScaleReturn NativeUnrTablePosted NativeUnrTableCopyReceipt.
@@ -2888,20 +2908,54 @@ Definition paid_hits i init es z active :=
         B.client_at i target (picks,Running (Leave (ret (CReturn answer))) top (State U (S c))) /\
         outgoing (fst data) = Some tree /\ rows tree = enc_terms ys /\ snd (snd data) = None.
 
-Lemma settled_hits : forall i init es z tau own h q f K,
+Definition queried_hits i init es z q (f : value -> command) s active :=
+  forall a picks owner M d F g entries ix key ys v ty term frame norm key_slot ft nt ret pre,
+    let env := cache_env a ty term frame norm key_slot ft nt in
+    let sel := NativeUnrSource.row_at (stamped g (values_field a)) ix in
+    let U := cache_memory M d a g ix in let top := Automatic d::F in
+    let item := enc_expression ys v in let bill := copy_needs item in
+    let c := S (S d) in let answer := NativeUnrTableSubtractText.successful ys v in
+    a < d -> map_at T_values entries g (State M d) (values_field a) ->
+    nth_error entries ix = Some (key,item) ->
+    result_at pre i init es z picks owner (cache_resume env ret) F (State M d)
+      (Normal (RVal (cached_value a g ix))) ->
+    exists prefix follow,
+      let after := prefix ++ [Action Access; RequestAt c 0 bill] in
+      only_reads i init pre prefix /\ reads_cached ret follow /\
+      result_at prefix i init es z picks owner follow top (State U c) (Normal (RLoc sel)) /\
+      ((ys = [] /\ exists step,
+          only_reads i init prefix step /\
+          result_at step i init es z picks owner (fun _ => Leave (ret (CReturn answer))) top
+            (State U c) (Normal (RVal VUnit))) \/
+       (ys <> [] /\
+        ((prefix = es /\ q = cache_item a g ix /\ Load q f = follow (RLoc sel) /\
+          fetch (memory s) q = Some item /\ f item = Acquire bill (Leave (ret (CReturn answer))) /\
+          ~ NativeUnrTableRevisit.cache_history i init (List.length es) (fst (fst z)) s a /\
+          ((a = active \/ live_builder_prefix i init es z a) -> ~ recorded_cache i init es z a M pre) /\
+          (a = active -> NativeUnrCheckCache.cache_edit i init es z a)) \/
+         (serve (actual i) c 0 bill = None /\ only_reads i init prefix after /\
+          (recorded_cache i init es z a M pre -> recorded_cache i init es z a M after) /\
+          exists data site h suffix tree,
+            let target := at_host i picks owner h (Leave (ret (CReturn answer))) top in
+            let y := (data,(A.outside false site target,0)) in
+            es = after ++ suffix /\ runs (NativeUnrTableRouting.initial i init) after y /\ runs y suffix z /\
+            B.client_at i target (picks,Running (Leave (ret (CReturn answer))) top (State U (S c))) /\
+            outgoing (fst data) = Some tree /\ rows tree = enc_terms ys /\ snd (snd data) = None)))).
+
+Lemma query_at_charge : forall i init es z tau own h q f K,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   settled_load i init es z ->
   client_terminal i init (List.length es) z (at_host i tau own h (Load q f) K) after_payment ->
   ~ NativeUnrTableRowAccess.row_origin i init (List.length es) (fst (fst z)) (Load q f) (src own h) ->
-  exists active, NativeUnrCheckCache.cache_birth i init es z active /\ paid_hits i init es z active.
+  exists active, NativeUnrCheckCache.cache_birth i init es z active /\ queried_hits i init es z q f (src own h) active.
 Proof.
   intros * Ready Ow Fit Earlier Prior Paid Terminal Missing.
   pose proof Terminal as (End & Quiet & _).
-  destruct (settled_crossings i init es z tau own h q f K Paid End Missing) as (active & Born & Through).
+  destruct (terminal_cache i init es z tau own h q f K Paid End Missing) as (active & Born & Absent & Changed).
   exists active. split;[exact Born|].
   intros a picks owner M d F g entries ix key ys v ty term frame norm key_slot ft nt ret pre.
-  cbv zeta. intros Source Low Map Row Many Recorded Start.
+  cbv zeta. intros Low Map Row Start.
   set (env := cache_env a ty term frame norm key_slot ft nt) in *.
   set (sel := NativeUnrSource.row_at (stamped g (values_field a)) ix) in *.
   set (U := cache_memory M d a g ix) in *. set (top := Automatic d::F) in *.
@@ -2954,8 +3008,8 @@ Proof.
   { exists (data,(A.outside false marker (at_host i picks owner mem (follow (RLoc sel)) top),0)),rest,marker,mem.
     exact (conj Full (conj Beg (conj Rest (conj eq_refl Receipt)))). }
   exists prefix,follow. refine (conj Total (conj Callback (conj Chosen _))).
-  assert (Saved : recorded_cache i init es z a U prefix).
-  { refine (cache_in_memory _ _ _ _ _ M _ _ (cache_through_terms _ _ _ _ _ _ _ _ Recorded
+  assert (Saved : recorded_cache i init es z a M pre -> recorded_cache i init es z a U prefix).
+  { intro Recorded. refine (cache_in_memory _ _ _ _ _ M _ _ (cache_through_terms _ _ _ _ _ _ _ _ Recorded
       (reads_terms_only _ _ _ _ Total)) _).
     unfold U,cache_memory. apply NativeCxxLogic.fetch_there. exact (Nat.lt_neq _ _ Low). }
   assert (RowAt : fetch U sel = Some (VPair key (enc_expression ys v))).
@@ -2966,6 +3020,16 @@ Proof.
   set (p := NativeCxxValue.member sel F_second) in *.
   assert (Fetch : fetch U p = Some (enc_expression ys v)).
   { exact (NativeCxxLogic.fetch_member _ _ F_second _ _ RowAt eq_refl). }
+  assert (Cases : ys = [] \/ ys <> []) by (destruct ys;[now left|right;discriminate]).
+  destruct Cases as [Empty|Many].
+  { subst ys. left. split;[reflexivity|].
+    refine (advance_quiet_response prefix i init es z picks owner follow top U c (Normal (RLoc sel))
+      (fun _ => cmd) top (State U c) (Normal (RVal VUnit)) Quiet Chosen _ ltac:(intros;exact I)).
+    change (passage (actual i) [] (Running (follow (RLoc sel)) top (State U c))
+      (Running cmd top (State U c))). rewrite Next.
+    eapply pass_load;[exact Fetch|reflexivity|reflexivity|].
+    rewrite To. apply resting. }
+  right. split;[exact Many|].
   assert (Ask : load (enc_expression ys v) = Acquire (copy_needs (enc_expression ys v)) cmd).
   { rewrite To. unfold NativeUnrLibrary.copy at 1. rewrite NativeUnrTableStored.expression_copies.
     rewrite NativeUnrTableStored.expression_owns. destruct ys;[contradiction|reflexivity]. }
@@ -2977,18 +3041,65 @@ Proof.
       (picks,Running (follow (RLoc sel)) top (State U c))) in Seen0.
     rewrite Next in Here0,Seen0. exists node,after,label,saved.
     exact (conj Cut0 (conj Trace0 (conj Left0 (conj Here0 Seen0)))). }
+  destruct rest as [|event rest].
+  { left. rewrite app_nil_r in Full. subst prefix.
+    assert (AtTip : z = (data,(A.outside false marker (at_host i picks owner mem (follow (RLoc sel)) top),0)))
+      by now inversion Rest.
+    destruct End as [label AtEnd']. rewrite AtTip,Next in AtEnd'.
+    assert (Same : picks = tau /\ owner = own /\ mem = h /\ q = p /\ f = load /\ K = top).
+    { unfold p,dest in *. injection AtEnd'. intros. repeat split;first [assumption|symmetry;assumption]. }
+    destruct Same as (-> & -> & -> & -> & -> & ->).
+    assert (Memory : src own h = State U c) by
+      exact (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ Receipt).
+    assert (NoHistory : ~ NativeUnrTableRevisit.cache_history i init (List.length es)
+        (fst (fst z)) (src own h) a).
+    { intro History. apply Missing. left;right. exists a. split.
+      - left;left;left. exact History.
+      - right;right. exists g,ix,follow,ret. exact (conj Callback (eq_sym Next)). }
+    split;[reflexivity|]. split;[reflexivity|]. split;[exact (eq_sym Next)|].
+    split;[now rewrite Memory|]. split;[exact Ask|]. split;[exact NoHistory|]. split.
+    - intros Source Recorded. apply Absent. right. exists a,g,ix,follow,ret,(enc_expression ys v).
+      rewrite Memory. exact (conj Source (conj (Saved Recorded) (conj Callback (conj (eq_sym Next) Fetch)))).
+    - intro Eq. subst active. exact (Changed _ _ eq_refl NoHistory). }
+  right.
   assert (Cross : copy_crossing i init es z prefix picks owner p load top U c (copy_needs (enc_expression ys v))).
   { intros r site storage suffix0 final first start bill Split0 Start0 Tail0 At0 Walk.
-    refine (Through prefix r site picks owner storage top p load suffix0 c _ final Split0 Start0 Tail0 _ Walk).
-    right. exists a,g,ix,follow,ret,(enc_expression ys v).
-    rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At0).
-    exact (conj Source (conj Saved (conj Callback (conj (eq_sym Next) Fetch)))). }
+    refine (payment_prefix _ _ _ _ _ _ _ _ End _ _ _ _ Walk _ _ _ Tail0 _).
+    intro Empty. rewrite Empty,app_nil_r in Split0. subst prefix.
+    apply (f_equal (@List.length _)) in Full. rewrite length_app in Full. cbn [List.length] in Full. lia. }
   pose proof (charge_served _ _ _ _ _ Terminal _ _ _ _ _ _ _ _ _ _ _ Cross Loaded Fetch Ask) as Served.
   destruct (copy_before_client _ _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ _ Cross Loaded Fetch Ask Served)
     as [Copy Result].
   split;[exact Served|]. split;[exact Copy|]. split;[|exact Result].
-  exact (cache_through_terms _ _ _ _ _ _ _ _ Recorded
+  intro Recorded. exact (cache_through_terms _ _ _ _ _ _ _ _ Recorded
     (reads_terms_only _ _ _ _ (through_join _ _ _ _ _ _ Total Copy))).
+Qed.
+
+Lemma queried_paid : forall i init es z q f s active,
+  queried_hits i init es z q f s active -> paid_hits i init es z active.
+Proof.
+  intros * Query. intros a picks owner M d F g entries ix key ys v ty term frame norm key_slot ft nt ret pre.
+  cbv zeta. intros Source Low Map Row Many Recorded Start.
+  destruct (Query a picks owner M d F g entries ix key ys v ty term frame norm key_slot ft nt ret pre
+    Low Map Row Start) as (prefix & follow & Total & Callback & Chosen & [[Empty _]|[_ Result]]);[contradiction|].
+  destruct Result as [(_ & _ & _ & _ & _ & _ & Absent & _)|(Served & Copy & Kept & After)].
+  - contradiction (Absent Source Recorded).
+  - exists prefix,follow. exact (conj Total (conj Callback (conj Chosen (conj Served (conj Copy
+      (conj (Kept Recorded) After)))))).
+Qed.
+
+Lemma settled_hits : forall i init es z tau own h q f K,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  settled_load i init es z ->
+  client_terminal i init (List.length es) z (at_host i tau own h (Load q f) K) after_payment ->
+  ~ NativeUnrTableRowAccess.row_origin i init (List.length es) (fst (fst z)) (Load q f) (src own h) ->
+  exists active, NativeUnrCheckCache.cache_birth i init es z active /\ paid_hits i init es z active.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Paid Terminal Missing.
+  destruct (query_at_charge i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing)
+    as (active & Born & Query).
+  exists active. exact (conj Born (queried_paid _ _ _ _ _ _ _ _ Query)).
 Qed.
 
 Lemma same_run : forall x es y, runs x es y ->
@@ -3917,7 +4028,7 @@ Proof.
 Qed.
 
 Definition read_evidence i init es z q f K s :=
-  (exists a, NativeUnrCheckCache.cache_birth i init es z a /\ paid_hits i init es z a) /\
+  (exists a, NativeUnrCheckCache.cache_birth i init es z a /\ queried_hits i init es z q f s a) /\
   paid_expressions i init es z /\ ~ attached_payload (fst (fst z)) s q f /\
   opened_read i init es z q f K s /\ terminal_read i init es z q f K s /\
   operand_put i init es z /\ charged_operand i init es z q s /\ charge_case i init es z q f s.
@@ -3936,7 +4047,7 @@ Lemma settled_reads : forall ctx im init pi es R b site policy tau q f K own h,
   read_evidence i init es z q f K s.
 Proof.
   intros * Ready Ow Fit Earlier Prior Past Request Paid Terminal Missing.
-  split;[exact (settled_hits i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing)|].
+  split;[exact (query_at_charge i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing)|].
   destruct (settled_expressions i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing)
     as [Detached Direct].
   split;[exact Direct|]. split;[exact Detached|].

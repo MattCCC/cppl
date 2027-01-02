@@ -410,10 +410,13 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.known_origin
   NativeUnrCheckInputs.load_not_payment
   NativeUnrCheckInputs.payment_prefix
+  NativeUnrCheckInputs.terminal_cache
   NativeUnrCheckInputs.settled_crossings
   NativeUnrCheckInputs.loaded_charge
   NativeUnrCheckInputs.copy_before_client
   NativeUnrCheckInputs.charge_served
+  NativeUnrCheckInputs.query_at_charge
+  NativeUnrCheckInputs.queried_paid
   NativeUnrCheckInputs.settled_hits
   NativeUnrCheckInputs.same_run
   NativeUnrCheckInputs.read_attachment
