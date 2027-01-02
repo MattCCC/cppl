@@ -296,10 +296,12 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.no_terms_reset_to_rows
   NativeUnrCheckSlots.same_map_size
   NativeUnrCheckSlots.direct_width_update
+  NativeUnrCheckSlots.width_source
   NativeUnrCheckSlots.width_after_update
   NativeUnrCheckSlots.rewritten_payload
   NativeUnrCheckSlots.stamped_at
   NativeUnrCheckSlots.payload_history
+  NativeUnrCheckSlots.width_at_source
   NativeUnrCheckSlots.earlier_width
   NativeUnrCheckSlots.width_in_course
   NativeUnrCheckSlots.selected_since_opening
@@ -384,7 +386,9 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.read_history
   NativeUnrCheckInputs.charge_not_guarded
   NativeUnrCheckInputs.terminal_charged
+  NativeUnrCheckInputs.builder_not_payload
   NativeUnrCheckInputs.no_prior_operand
+  NativeUnrCheckInputs.payload_from_client
   NativeUnrCheckInputs.payload_after_client
   NativeUnrCheckInputs.payload_after_operand
   NativeUnrCheckInputs.registered_first

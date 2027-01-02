@@ -2576,22 +2576,30 @@ Proof.
       as (? & ? & ? & ? & ? & ? & _ & Bad & _). discriminate.
 Qed.
 
-Lemma width_after_update : forall depth T n tail w v u,
-  0 < n -> path_set tail w v = Some u ->
-  (forall j k, tail = List.repeat PSome j -> outside_at k w = true) ->
-  (forall j, tail = List.repeat PSome j ++ [PField F_terms] -> forall T rs, w = map_value T rs -> rs = []) ->
-  terms_width depth T n u -> terms_width depth T n v.
+Definition placed_width depth T n tail w :=
+  (exists j k, tail = List.repeat PSome j /\ j + k = depth /\ terms_width k T n w) \/
+  (tail = List.repeat PSome depth ++ [PField F_terms] /\
+    exists rs, w = map_value T rs /\ List.length rs = n).
+
+Lemma width_source : forall depth T n tail w v u,
+  path_set tail w v = Some u -> terms_width depth T n u ->
+  terms_width depth T n v \/ placed_width depth T n tail w.
 Proof.
-  induction depth as [|depth IH];intros T n [|st tail] w v u Nonempty Put Whole Reset Width.
-  1,3: injection Put as <-;pose proof (proj1 (width_shape _ _ _ _ Width)) as Bad;
-    rewrite (Whole 0 _ eq_refl) in Bad;discriminate.
+  induction depth as [|depth IH];intros T n [|st tail] w v u Put Width.
+  1,3: injection Put as <-;right;left;eexists 0,_;split;[reflexivity|split;[reflexivity|exact Width]].
   - destruct (proj1 (NativeKernelPathReplacement.path_write_parts _ _ _ _ _) Put)
       as (old & new & Read & Sub & Outer).
-    refine (direct_width_update st T n v old new u Read Outer Width _).
-    intros -> rs -> Size. destruct tail as [|part tail].
-    + injection Sub as ->. specialize (Reset 0 eq_refl _ _ eq_refl).
-      subst rs. cbn in Size. lia.
-    + destruct (proj1 (NativeKernelPathReplacement.path_write_parts _ _ _ _ _) Sub)
+    destruct tail as [|part tail].
+    + destruct (NativeCxxOperands.step_same st (PField F_terms)) eqn:Match.
+      * apply NativeCxxOperands.step_same_iff in Match. subst st. injection Sub as <-.
+        destruct Width as (rs & fs & Here & Size). injection Here as ->.
+        pose proof (NativeKernelSelectorReplacement.selector_readback _ _ _ _ Outer) as Get.
+        cbn [step_get field_get] in Get. rewrite Pos.eqb_refl in Get.
+        right. right. split;[reflexivity|]. exists rs. split;[now injection Get|exact Size].
+      * left. refine (direct_width_update st T n v old new u Read Outer Width _).
+        intro Eq. rewrite (proj2 (NativeCxxOperands.step_same_iff _ _) Eq) in Match. discriminate.
+    + left. refine (direct_width_update st T n v old new u Read Outer Width _).
+      intros -> rs -> Size. destruct (proj1 (NativeKernelPathReplacement.path_write_parts _ _ _ _ _) Sub)
         as (cell & value0 & _ & _ & At).
       destruct (same_map_size _ _ _ _ _ At) as (prev & -> & Count).
       exists prev. split;[reflexivity|lia].
@@ -2601,15 +2609,28 @@ Proof.
     destruct (NativeCxxOperands.step_same PSome st) eqn:Match.
     + apply NativeCxxOperands.step_same_iff in Match. subst st.
       rewrite (NativeKernelSelectorReplacement.selector_readback _ _ _ _ Outer) in Here.
-      destruct (IH T n tail w old new Nonempty Sub
-        (fun j k Eq => Whole (S j) k (f_equal (cons PSome) Eq))
-        (fun j Eq => Reset (S j) (f_equal (cons PSome) Eq))
-        (ex_intro _ rs (ex_intro _ fs (conj Here Size)))) as (prior & rest & Start & Count).
-      exists prior,rest. split;[cbn [List.repeat path_get];now rewrite Read|exact Count].
+      destruct (IH T n tail w old new Sub (ex_intro _ rs (ex_intro _ fs (conj Here Size))))
+        as [(prior & rest & Start & Count)|[(j & k & -> & Sum & Loaded)|[-> Found]]].
+      * left. exists prior,rest. split;[cbn [List.repeat path_get];now rewrite Read|exact Count].
+      * right. left. exists (S j),k. split;[reflexivity|split;[lia|exact Loaded]].
+      * right. right. split;[reflexivity|exact Found].
     + assert (Distinct : PSome <> st).
       { intros Eq. rewrite (proj2 (NativeCxxOperands.step_same_iff _ _) Eq) in Match. discriminate. }
       rewrite (NativeKernelSelectorReplacement.selector_sibling _ _ _ _ Outer _ Distinct) in Here.
-      exists rs,fs. exact (conj Here Size).
+      left. exists rs,fs. exact (conj Here Size).
+Qed.
+
+Lemma width_after_update : forall depth T n tail w v u,
+  0 < n -> path_set tail w v = Some u ->
+  (forall j k, tail = List.repeat PSome j -> outside_at k w = true) ->
+  (forall j, tail = List.repeat PSome j ++ [PField F_terms] -> forall T rs, w = map_value T rs -> rs = []) ->
+  terms_width depth T n u -> terms_width depth T n v.
+Proof.
+  intros * Nonempty Put Whole Reset Width.
+  destruct (width_source _ _ _ _ _ _ _ Put Width) as [Prior|[(j & k & Path & _ & Placed)|[Path [rs [Val Size]]]]].
+  - exact Prior.
+  - pose proof (proj1 (width_shape _ _ _ _ Placed)) as Bad. rewrite (Whole j k Path) in Bad. discriminate.
+  - pose proof (Reset _ Path _ _ Val) as ->. cbn in Size. lia.
 Qed.
 
 Lemma rewritten_payload : forall depth tail v w u,
@@ -2700,6 +2721,59 @@ Proof.
         (no_terms_reset_to_rows _ _ _ _ _ _ _ _ Ow Reached)).
 Qed.
 
+Definition width_write i pi d es z a g depth T n :=
+  exists prefix sigma K s p w k u h old N after tail,
+    let start := (sigma,Running (Write true p w k) K s) in
+    let finish := (u,Running k K (State N (next s))) in
+    es = prefix ++ ChangeCell true p w :: tail /\
+    course drawing reply event count (stepping i) pi d prefix start /\
+    stepping i (pi (count start)) start = Some (ChangeCell true p w,finish) /\
+    course drawing reply event count (stepping i) pi finish tail z /\
+    stamp_source i start /\ root p = a /\ h < g /\
+    lookup a (memory s) = Some (Cell h old) /\
+    assign true (memory s) p w = Some N /\
+    path_set (NativeCxxValue.path p) w old = Some after /\
+    terms_width depth T n after /\ placed_width depth T n (NativeCxxValue.path p) w.
+
+Lemma width_at_source : forall i init pi d es z,
+  owed i -> reaches drawing reply event count (stepping i) pi (begun i init) d ->
+  course drawing reply event count (stepping i) pi d es z ->
+  forall s t a g u depth T n,
+    store_of (snd d) = Some s -> store_of (snd z) = Some t ->
+    a < count d -> ~ NativeUnrTableStable.retired a (snd z) ->
+    lookup a (memory t) = Some (Cell g u) -> 0 < n ->
+    terms_width depth T n u ->
+    (exists h v, h <= g /\ lookup a (memory s) = Some (Cell h v) /\ terms_width depth T n v) \/
+    (0 < g /\ width_write i pi d es z a g depth T n).
+Proof.
+  intros * Ow Past Run s t a g u depth T n. revert es z Run t u.
+  induction g as [|g IH];intros es z Run t body Start Last Old Live End Positive Width;
+    destruct (payload_history _ _ _ _ _ _ Ow Past Run _ _ _ _ _ Start Last Old Live End)
+      as (h & v & Read & Le & Same & Later).
+  { assert (h = 0) by lia. subst h. left. exists 0,v.
+    exact (conj Le (conj Read (proj2 (Same eq_refl) _ _ _ Positive Width))). }
+  destruct (Nat.eq_dec h (S g)) as [Eq|New].
+  { left. exists h,v. exact (conj Le (conj Read (proj2 (Same Eq) _ _ _ Positive Width))). }
+  destruct (Later ltac:(lia)) as (prefix & sigma & K & c & p & w & k & y & j & old & N & after & tail &
+    Cut & Before & One & Next & Issued & Place & Gen & Found & Assign & Put & Retained).
+  injection Gen as <-.
+  pose proof (proj2 Retained _ _ _ Positive Width) as After.
+  destruct (width_source _ _ _ _ _ _ _ Put After) as [Prior|Placed].
+  2: { right. split;[lia|]. exists prefix,sigma,K,c,p,w,k,y,g,old,N,after,tail.
+       exact (conj Cut (conj Before (conj One (conj Next (conj Issued (conj Place
+         (conj (Nat.lt_succ_diag_r _) (conj Found (conj Assign (conj Put (conj After Placed))))))))))). }
+  assert (Kept : ~ NativeUnrTableStable.retired a (Running (Write true p w k) K c)).
+  { intros [_ Gone]. exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Found))). }
+  destruct (IH _ _ Before c old Start eq_refl Old Kept Found Positive Prior)
+    as [(j & x & Low & Seen & Typed)|(_ & pre & picks & J & e & q & val & f & rho & j & prev & M & v0 & post &
+      Part & Lead & Step & Rest & Actual & Address & Early & Saved)].
+  - left. exists j,x. split;[lia|now split].
+  - right. split;[lia|]. exists pre,picks,J,e,q,val,f,rho,j,prev,M,v0,(post ++ ChangeCell true p w :: tail).
+    split;[now rewrite Cut,Part,<- app_assoc|]. split;[exact Lead|]. split;[exact Step|].
+    split;[eapply course_app;[exact Rest|econstructor;eassumption]|].
+    split;[exact Actual|]. split;[exact Address|]. split;[lia|exact Saved].
+Qed.
+
 Lemma earlier_width : forall i init pi d es z,
   owed i -> reaches drawing reply event count (stepping i) pi (begun i init) d -> course drawing reply event count (stepping i) pi d es z ->
   forall s t a u depth T n,
@@ -2710,10 +2784,9 @@ Lemma earlier_width : forall i init pi d es z,
     exists v, lookup a (memory s) = Some (Cell 0 v) /\ terms_width depth T n v.
 Proof.
   intros * Ow Past Run. intros * Start Last Old Live End Positive Width.
-  destruct (payload_history _ _ _ _ _ _ Ow Past Run _ _ _ _ _ Start Last Old Live End)
-    as (h & v & Read & Le & Same & _).
-  assert (h = 0) by lia. subst h. exists v.
-  exact (conj Read (proj2 (Same eq_refl) _ _ _ Positive Width)).
+  destruct (width_at_source _ _ _ _ _ _ Ow Past Run _ _ _ _ _ _ _ _ Start Last Old Live End Positive Width)
+    as [(h & v & Le & Read & Have)|[Bad _]];[|lia].
+  assert (h = 0) by lia. subst h. exists v. now split.
 Qed.
 
 Lemma width_in_course : forall i init pi d es z,

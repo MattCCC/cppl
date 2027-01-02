@@ -1122,7 +1122,8 @@ Definition insertion_frame i node a M d :=
     let base := NativeUnrTableBuildPoly.expression_cells M d w sign poly 0 [] x in
     NativeUnrTableRequests.at_client node target /\
     B.client_at i target (rho,Running cmd K (State N c)) /\
-    NativeUnrTableBuildBoundary.prior_expression a base N.
+    NativeUnrTableBuildBoundary.prior_expression a base N /\
+    exists fields, fetch N (at_cell a) = Some (VObj C_Builder fields).
 
 Lemma indexed_frame : forall a M b c clock w sign u r P Q,
   let N := (b,Cell 0 (enc_typed w sign u))::memory (NativeUnrTableRegistrationInput.frame_at a P clock true) in
@@ -1338,7 +1339,10 @@ Proof.
       split.
       { eexists picks',owner,out',_,_,_,clock,w,sign,poly,amount.
         split;[exact On'|]. split;[exact At'|].
-        intros pos gen val from l bit _ Obtained _. exact Obtained. }
+        split;[intros pos gen val from l bit _ Obtained _;exact Obtained|].
+        destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+        exists fields. unfold NativeUnrTableBuildPoly.expression_cells.
+        rewrite !NativeCxxLogic.fetch_there;[exact Obj| |];cbn [root at_cell];lia. }
       enough (Saved : NativeUnrTableFactorSave.cache_result i init es z a prefix0 node picks' owner out'
           K d term ty n f key ((d,V)::M) 0 [] amount clock).
       { split;[exact Saved|].
@@ -2388,7 +2392,8 @@ Proof.
     split;[exact Origin|]. split.
     { eexists _,owner,out,_,_,_,_,w,sign,(Normalize.read w sign v),0%Z.
       split;[exact On|]. split;[exact At|].
-      exact (indexed_frame a _ b c clock w sign _ _ P Q Took Add _). }
+      split;[exact (indexed_frame a _ b c clock w sign _ _ P Q Took Add _)|].
+      exact (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder). }
     refine (conj Early (conj Clock (conj Model (conj Frame (conj Cut (conj Begin
       (conj Step (conj Rest (conj Entered (conj Terms (conj (routed_join _ _ _ _ _ Sent Head) _))))))))))).
     refine (indexed_put_at i init es z R w sign _ a b (S c) _ _ ds limits G _ count
@@ -3370,6 +3375,17 @@ Proof.
       Run (Stay _ _ _ _) Known Walk) as (data & rest & Bad & _). discriminate.
 Qed.
 
+Lemma builder_not_payload : forall M a fields,
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  forall q g v p l b, lookup (root q) M = Some (Cell g v) ->
+    expression p v = Some (l,b) -> root q <> a.
+Proof.
+  intros * Obj. intros * Get Shape Same. rewrite Same in Get.
+  unfold fetch in Obj. cbn [root at_cell] in Obj. rewrite Get in Obj.
+  destruct (current _ _);[|discriminate]. cbn [path_get contents] in Obj. injection Obj as ->.
+  destruct fields as [|[field raw] rest];[discriminate Shape|destruct raw;discriminate Shape].
+Qed.
+
 Lemma no_prior_operand : forall i init es z first owner a finish J N cl M ds limits G r St q,
   entry_heap i init es z first ->
   NativeUnrCheckSystem.system_owner i first owner a finish J N ->
@@ -3381,12 +3397,8 @@ Lemma no_prior_operand : forall i init es z first owner a finish J N cl M ds lim
 Proof.
   intros * Heap (sigma & saved & pc & rows & goal & pl & locals & k & F & handler & Here & _ & _ & _ & _ & ->)
     Prior Builder Age Fresh. intros * Get Shape.
-  assert (Away : root q <> a).
-  { intros Same. rewrite Same in Get.
-    destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
-    unfold fetch in Obj. cbn [root at_cell] in Obj. rewrite Get in Obj.
-    destruct (current _ _);[|discriminate]. cbn [path_get contents] in Obj. injection Obj as ->.
-    destruct fields as [|[field raw] rest];[discriminate Shape|destruct raw;discriminate Shape]. }
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+  pose proof (builder_not_payload _ _ _ Obj _ _ _ _ _ _ Get Shape) as Away.
   pose proof (Prior _ _ _ _ _ _ Away Get Shape) as CellAt.
   rewrite NativeCxxHeapLogic.lookup_cons_ne in CellAt by exact Away.
   destruct (Heap _ _ _ _ _ _ _ Here) as (Below & Bound & Low).
@@ -3396,6 +3408,57 @@ Proof.
   destruct (Nat.eqb (root q) (S (next (src owner saved))));[|destruct (Nat.eqb (root q) (next (src owner saved)))].
   1,2: injection CellAt as _ <-;discriminate Shape.
   exact (Nat.lt_irrefl _ (Nat.lt_le_trans _ _ _ (Below _ _ CellAt) (Low _ Age Fresh))).
+Qed.
+
+Definition placed_since i init (y z : Route.point) q g depth T size :=
+  exists theta start events last,
+    reached i init theta start /\ P.observes i (snd y) start /\
+    course drawing reply event count (stepping i) theta start events last /\
+    P.observes i (snd z) last /\
+    NativeUnrCheckSlots.width_write i theta start events last (root q) g depth T size.
+
+Lemma payload_from_client : forall i init (es : list event) R b site policy tau own h q f K,
+  let p := at_host i tau own h (Load q f) K in
+  let z := (R,(A.Point (b,AtClient site p) p [] policy,0)) in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall gen prefix y post rho owner live cmd F M c,
+    let target := at_host i rho owner live cmd F in
+    runs (Route.initial i init) prefix y -> runs y post z ->
+    List.length prefix + List.length post <= List.length es ->
+    NativeUnrTableRequests.at_client y target -> B.client_at i target (rho,Running cmd F (State M c)) ->
+    (forall j v l, j <= gen -> lookup (root q) M = Some (Cell j v) ->
+      expression (at_cell (root q)) v = Some (l,false) -> False) ->
+    forall depth T size val, lookup (root q) (memory (src own h)) = Some (Cell gen val) ->
+      NativeUnrCheckSlots.terms_width depth T size val -> 0 < size ->
+      c <= Route.clock y /\ (Route.clock y <= root q \/
+        (0 < gen /\ root q < Route.clock y /\ placed_since i init y z q gen depth T size)).
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Beg Tail Len On At Empty.
+  intros * Read Width Positive.
+  destruct (NativeUnrTableAlive.live_path _ _ _ Ready Ow Earlier _ _ _ Beg [] (reply_at (actual i))
+    (begun i init) (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
+    (P.first _ _ _ Ow Fit)) as (psi & start & Past & Observed & _).
+  destruct (NativeUnrTableSumRequest.client_state _ _ _ _ Beg _ On) as (arm & name & digits & Loc).
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Heap.
+  pose proof Observed as AtStart. rewrite Loc in AtStart.
+  destruct (active_store _ _ _ _ _ _ _ _ _ _ AtStart) as (Clock & s0 & First & Raw).
+  rewrite Heap in Clock,Raw.
+  unfold Route.clock. rewrite <- (P.on_time _ _ _ Observed).
+  split;[exact Clock|]. destruct (le_lt_dec (count start) (root q)) as [High|Low];[now left|right].
+  destruct (NativeUnrTableCacheOrigin.source_interval i init _ Ready Earlier _ _ _ Tail
+    _ _ _ Beg Len Past Observed) as (theta & events & last & Led & Course & Final).
+  pose proof (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ (proj1 Final)) as End.
+  subst last.
+  assert (Live : ~ NativeUnrTableStable.retired (root q) (Running (Load q f) K (src own h))).
+  { intros [_ Gone]. exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Read))). }
+  destruct (NativeUnrCheckSlots.width_at_source _ _ _ _ _ _ Ow Led Course _ _ _ _ _ _ _ _
+    First eq_refl Low Live Read Positive Width) as [(j & v & EarlierGen & Found & AtWidth)|[Changed Event]].
+  2: { split;[exact Changed|]. split;[exact Low|]. eexists theta,start,events,_. exact
+         (conj Led (conj Observed (conj Course (conj Final Event)))). }
+  exfalso.
+  destruct ((proj2 (NativeUnrCheckSlots.width_shape _ _ _ _ AtWidth)) Positive (at_cell (root q)))
+    as (l & Shape).
+  rewrite Raw in Found. exact (Empty _ _ _ EarlierGen Found Shape).
 Qed.
 
 Lemma payload_after_client : forall i init (es : list event) R b site policy tau own h q f K,
@@ -3415,27 +3478,12 @@ Lemma payload_after_client : forall i init (es : list event) R b site policy tau
 Proof.
   intros * Ready Ow Fit Earlier. intros * Beg Tail Len On At Empty.
   intros * Read Width Positive.
-  destruct (NativeUnrTableAlive.live_path _ _ _ Ready Ow Earlier _ _ _ Beg [] (reply_at (actual i))
-    (begun i init) (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
-    (P.first _ _ _ Ow Fit)) as (psi & start & Past & Observed & _).
-  destruct (NativeUnrTableSumRequest.client_state _ _ _ _ Beg _ On) as (arm & name & digits & Loc).
-  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Heap.
-  pose proof Observed as AtStart. rewrite Loc in AtStart.
-  destruct (active_store _ _ _ _ _ _ _ _ _ _ AtStart) as (Clock & s0 & First & Raw).
-  rewrite Heap in Clock,Raw.
-  unfold Route.clock. rewrite <- (P.on_time _ _ _ Observed).
-  split;[exact Clock|]. apply Nat.nlt_ge. intro Low.
-  destruct (NativeUnrTableCacheOrigin.source_interval i init _ Ready Earlier _ _ _ Tail
-    _ _ _ Beg Len Past Observed) as (theta & events & last & Led & Course & Final).
-  pose proof (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ (proj1 Final)) as End.
-  subst last.
-  assert (Live : ~ NativeUnrTableStable.retired (root q) (Running (Load q f) K (src own h))).
-  { intros [_ Gone]. exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Read))). }
-  destruct (NativeUnrCheckSlots.earlier_width _ _ _ _ _ _ Ow Led Course _ _ _ _ _ _ _
-    First eq_refl Low Live Read Positive Width) as (v & Found & AtWidth).
-  destruct ((proj2 (NativeUnrCheckSlots.width_shape _ _ _ _ AtWidth)) Positive (at_cell (root q)))
-    as (l & Shape).
-  rewrite Raw in Found. exact (Empty _ _ Found Shape).
+  assert (Clear : forall j v l, j <= 0 -> lookup (root q) M = Some (Cell j v) ->
+      expression (at_cell (root q)) v = Some (l,false) -> False).
+  { intros * Small. assert (j = 0) by lia. subst j. apply Empty. }
+  destruct (payload_from_client i init es R b site policy tau own h q f K Ready Ow Fit Earlier
+    0 _ _ _ _ _ _ _ _ _ _ Beg Tail Len On At Clear _ _ _ _ Read Width Positive)
+    as [Clock [Low|[Later _]]];[now split|lia].
 Qed.
 
 Lemma payload_after_operand : forall i init (es : list event) R b site policy tau own h q f K,
@@ -3507,9 +3555,10 @@ Definition charged_operand i init es z q s :=
     Route.stepP (r,v) = Some (event,(t,u)) /\ runs (t,u) tail z /\
     NativeUnrCheckSlots.initial_terms i init pre r v (S d) t /\
     runs (t,u) gap node /\ accepted_on i init es z start node a /\
-    forall depth T size val, lookup (root q) (memory s) = Some (Cell 0 val) ->
+    forall gen depth T size val, lookup (root q) (memory s) = Some (Cell gen val) ->
       NativeUnrCheckSlots.terms_width depth T size val -> 0 < size ->
-      S (S d) <= root q /\ Route.clock node <= root q /\ opens_after i init es start node (root q).
+      (S (S d) <= root q /\ Route.clock node <= root q /\ opens_after i init es start node (root q)) \/
+      (0 < gen /\ root q < Route.clock node /\ placed_since i init node z q gen depth T size).
 
 Lemma operand_width : forall i init es R b site policy tau own h q f K,
   let p := at_host i tau own h (Load q f) K in
@@ -3531,30 +3580,38 @@ Proof.
   exists a,d,pre,r,pt,t,u,tail,gap,node.
   refine (conj (Nat.lt_trans _ _ _ Early Clock) (conj Cut (conj Begin (conj Step
     (conj Rest (conj Terms (conj Run (conj Accepted _)))))))).
-  intros depth T size val Found Width Positive.
+  intros generation depth T size val Found Width Positive.
   pose proof (no_prior_operand i init es z first owner a finish stack N cl M decls limits G _ _ q
     Heap System Previous Model Age Fresh) as Empty.
-  assert (After : S (S d) <= root q).
-  { refine (payload_after_operand i init es R b site policy tau own h q f K Ready Ow Fit Earlier
-      (pre ++ [BeginCell (enc_expression [] 0)]) (t,u) tail owner a arg ty n g key F M d w sign poly
-      _ Rest _ Entered Empty depth T size val Found Width Positive).
-    - eapply routed_join;[exact Begin|]. econstructor;[exact Step|constructor].
-    - rewrite Cut,!length_app. cbn [List.length]. lia. }
-  split;[exact After|].
-  enough (Later : Route.clock node <= root q)
-    by exact (conj Later (registered_first _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Accepted Later)).
-  destruct Window as (rho & own0 & h0 & cmd & K0 & cells & c & w0 & sign0 & poly0 & x0 & On & At & Kept).
+  destruct Window as (rho & own0 & h0 & cmd & K0 & cells & c & w0 & sign0 & poly0 & x0 & On & At & Kept & fields & Builder).
   destruct (proj1 Accepted) as (e & suffix & picks1 & held1 & mem1 & frames1 & a0 & fld & b0 & idx & k &
     Full & Begin0 & End0 & _).
   assert (Len : List.length (pre ++ BeginCell (enc_expression [] 0) :: gap) + List.length (e::suffix)
        <= List.length es) by (rewrite Full,!length_app;lia).
-  refine (proj2 (payload_after_client i init es R b site policy tau own h q f K Ready Ow Fit Earlier
-    _ _ _ _ _ _ _ _ _ _ Begin0 End0 Len On At _ depth T size val Found Width Positive)).
-  intros body place0 Get Shape.
-  pose proof (Kept (root q) 0 body (at_cell (root q)) place0 false ltac:(lia) Get Shape) as Old.
-  unfold NativeUnrTableBuildPoly.expression_cells in Old.
-  rewrite !NativeCxxHeapLogic.lookup_cons_ne in Old by lia.
-  exact (Empty _ _ _ _ _ Old Shape).
+  assert (Clear : forall j body place0, j <= generation -> lookup (root q) cells = Some (Cell j body) ->
+      expression (at_cell (root q)) body = Some (place0,false) -> False).
+  { intros * _ Get Shape.
+    pose proof (builder_not_payload _ _ _ Builder _ _ _ _ _ _ Get Shape) as Away.
+    pose proof (Kept _ _ _ _ _ _ Away Get Shape) as Old.
+    cbn [NativeUnrTableBuildPoly.expression_cells lookup] in Old.
+    destruct (Nat.eqb (root q) (S d));[|destruct (Nat.eqb (root q) d)].
+    1,2: injection Old as _ <-;discriminate Shape.
+    exact (Empty _ _ _ _ _ Old Shape). }
+  destruct (payload_from_client i init es R b site policy tau own h q f K Ready Ow Fit Earlier
+    generation _ _ _ _ _ _ _ _ _ _ Begin0 End0 Len On At Clear depth T size val Found Width Positive)
+    as [_ [Later|Written]];[left|now right].
+  split;[|exact (conj Later (registered_first _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Accepted Later))].
+  assert (Born : runs (Route.initial i init) (pre ++ [BeginCell (enc_expression [] 0)]) (t,u))
+    by (eapply routed_join;[exact Begin|econstructor;[exact Step|constructor]]).
+  assert (Bound : List.length (pre ++ [BeginCell (enc_expression [] 0)]) + List.length gap <= List.length es).
+  { rewrite !length_app in Len |- *. cbn [List.length] in Len |- *. lia. }
+  pose proof (NativeUnrTableLastCache.routed_clocks i init _ Ready Ow Fit Earlier _ _ _ Run _ Born Bound) as Time.
+  refine (Nat.le_trans _ _ _ _ (Nat.le_trans _ _ _ Time Later)).
+  destruct Entered as (rho1 & live1 & Where & State1).
+  destruct (NativeUnrTableSumRequest.client_state _ _ _ _ Born _ Where) as (arm & name & digits & Active1).
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ State1) as Data.
+  unfold Route.clock. rewrite Active1.
+  change (S (S d) <= next (src owner live1) + digits). rewrite Data. apply Nat.le_add_r.
 Qed.
 
 From CppL Require NativeKernelExpressionRead.
@@ -3588,29 +3645,31 @@ Proof.
   { unfold fetch in Have. rewrite (NativeUnrTableReclamation.load_root _ _ _ _ Hit),Here in Have.
     destruct (current _ _);[|discriminate]. cbn [contents] in Have. rewrite Path in Have.
     exists (enc_terms rs),[(F_constant,V_wide x)]. split;[exact Have|apply length_map]. }
-  destruct (Count _ _ _ _ Here Selected ltac:(destruct rs;[contradiction|cbn;lia])) as (_ & _ & Opens).
+  destruct (Count _ _ _ _ _ Here Selected ltac:(destruct rs;[contradiction|cbn;lia]))
+    as [(_ & _ & Opens)|[Bad _]];[|lia].
   destruct (Opens _ _ _ _ _ _ _ Cut Begin Act Open) as (e & y & rest & Part & One & More).
   eexists _,node,a,prefix,r,v,val,t,w,post,e,y,rest,depth.
   exact (conj Receipt (conj Part (conj One (conj More (conj Cut (conj Act (conj Tail (conj Open
     (conj Path (conj Shape Transfer)))))))))).
 Qed.
 
-Definition selected_lifetime i init es z q h l rows :=
-  h <> 0 \/ rows = ([] : list (value * value)) \/
+Definition selected_lifetime i init es z q h l T rows :=
+  rows = ([] : list (value * value)) \/
   ~ Forall (fun st => st=PSome) (NativeCxxValue.path l) \/
   exists start node a, accepted_on i init es z start node a /\
-    a < root q /\ Route.clock node <= root q /\ opens_after i init es start node (root q).
+    ((a < root q /\ Route.clock node <= root q /\ opens_after i init es start node (root q)) \/
+     (0 < h /\ root q < Route.clock node /\
+       placed_since i init node z q h (List.length (NativeCxxValue.path l)) T (List.length rows))).
 
 Lemma selected_after_insertion : forall i init es z q s h body l T rows ty x,
   charged_operand i init es z q s ->
   lookup (root q) (memory s) = Some (Cell h body) ->
   path_get (NativeCxxValue.path l) body =
     Some (NativeUnrCheckSlots.loaded_expression F_terms T rows F_constant ty x) ->
-  selected_lifetime i init es z q h l rows.
+  selected_lifetime i init es z q h l T rows.
 Proof.
   intros * (a & d & pre & _ & _ & _ & _ & _ & gap & node & Low & _ & _ & _ & _ & _ & _ & Receipt & Count)
     Here Get.
-  destruct h;[right|left;discriminate].
   destruct rows as [|r rows];[now left|right].
   destruct (Forall_dec (fun st => st=PSome) (fun st => ltac:(destruct st;first [left;reflexivity|right;discriminate]))
       (NativeCxxValue.path l)) as [Auto|Bad];[right|now left].
@@ -3619,8 +3678,9 @@ Proof.
   { unfold depth. clear Get. induction Auto as [|st tail -> Rest IH];[reflexivity|]. cbn. now f_equal. }
   assert (Width : NativeUnrCheckSlots.terms_width depth T (List.length (r::rows)) body).
   { exists (r::rows),[(F_constant,VInt ty x)]. split;[now rewrite <- Path|reflexivity]. }
-  destruct (Count _ _ _ _ Here Width ltac:(cbn;lia)) as (Later & After & Open).
-  eexists _,node,a. split;[exact Receipt|]. split;[lia|now split].
+  eexists _,node,a. split;[exact Receipt|].
+  destruct (Count _ _ _ _ _ Here Width ltac:(cbn;lia)) as [(Later & After & Open)|Written];[left|now right].
+  split;[lia|now split].
 Qed.
 
 Definition charge_case i init es z q (f : value -> command) s :=
@@ -3632,7 +3692,7 @@ Definition charge_case i init es z q (f : value -> command) s :=
     root l = root q /\
     NativeCxxValue.path l = NativeCxxValue.path q ++ List.repeat PSome d /\
     path_get (NativeCxxValue.path l) body = Some payload /\
-    selected_lifetime i init es z q h l rows /\
+    selected_lifetime i init es z q h l T rows /\
     (exists val, NativeUnrCheckSlots.selected_generation i init es z (root q) h body s val) /\
     ((fetch (memory s) l = None /\ version q = None /\ version l = Some 0 /\ h <> 0 /\ d <> 0) \/
      (fetch (memory s) l = Some payload /\
