@@ -2013,8 +2013,8 @@ Definition indexed_receipt i init es z pre node e rest rho owner out F a b idx k
     (forall p ps, NativeUnrTableExpressionFrame.stored_terms (fst (fst node)) p ps ->
       NativeUnrTableExpressionFrame.stored_terms (fst (fst mid)) p ps).
 
-Definition accepted_put i init es z :=
-  exists pre node e rest rho owner out K a field key idx k,
+Definition accepted_at i init es z pre node :=
+  exists e rest rho owner out K a field key idx k,
     let cmd := Invoke 137 [RLoc (NativeCxxValue.member (at_cell a) field);key;RLoc (at_cell idx)] k in
     es = pre ++ e :: rest /\ runs (Route.initial i init) pre node /\ runs node (e::rest) z /\
     Route.calling (snd node) = Some (at_host i rho owner out cmd K) /\
@@ -2023,6 +2023,9 @@ Definition accepted_put i init es z :=
         NativeUnrTableFactorSave.cache_result i init es z a pre node rho owner out F d term ty n f b L 0 [] x c) \/
      (field = F_variables_ /\ exists b, key = RMove (at_cell b) /\
         indexed_receipt i init es z pre node e rest rho owner out K a b idx k)).
+
+Definition accepted_put i init es z :=
+  exists pre node, accepted_at i init es z pre node.
 
 Lemma indexed_put : forall i init es z R w sign u a b idx M c ds limits G r count
     prefix node e rest rho owner out F resume,

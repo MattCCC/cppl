@@ -344,15 +344,19 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.charge_after_entry
   NativeUnrTableBuilderReturns.delivery_before_insertion
   NativeUnrTableBuilderReturns.empty_transport
+  NativeUnrTableBuilderReturns.empty_before_rows
   NativeUnrTableBuilderReturns.local_rows_in_run
   NativeUnrTableBuilderReturns.expression_written
   NativeUnrTableBuilderReturns.put_before_terms
+  NativeUnrTableBuilderReturns.insertion_before_rows
   NativeUnrTableBuilderReturns.table_after_initial_reads
+  NativeUnrTableBuilderReturns.accepted_at_later
   NativeUnrTableBuilderReturns.accepted_later
   NativeUnrCheckCache.next_field_edit
   NativeUnrCheckCache.field_count_edit
   NativeUnrCheckCache.projected_keys
   NativeUnrCheckCache.observed_field_edit
+  NativeUnrTableBuilderReturns.initial_receipt
   NativeUnrTableBuilderReturns.table_after_insertion
   NativeUnrTableBuilderReturns.put_before_client
   NativeUnrTableBuilderReturns.active_put

@@ -19018,19 +19018,20 @@ Definition first_expression_rows i init es :=
     writes_site v e w site /\ fst t = save (fst r) site /\
     NativeUnrTableSites.table_in (memory (space (fst t))) (slot site) gen tree /\ tree <> Leaf.
 
-Lemma local_rows_in_run : forall ctx im init es z, let i := Check ctx im in
+Lemma empty_before_rows : forall ctx im init es z, let i := Check ctx im in
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) -> runs (initial i init) es z ->
-  ~ insertion_prefix i init es z -> local_delivery i init es -> ~ ~ first_expression_rows i init es.
+  ~ insertion_prefix i init es z -> ~ first_expression_rows i init es ->
+  forall prefix entry suffix, es = prefix ++ suffix -> runs (initial i init) prefix entry ->
+  copying (fst entry) (snd entry) = None /\ empty_expressions (fst (fst entry)).
 Proof.
-  intros * Ready Ow Fit Earlier Prior Whole NoPut
-    (prefix & entry & suffix & picks & own & h & K & k & tree & front & r & v & e & t & w & post &
-      Cut & Reach & _ & Out & Nonempty & _) Missing.
+  intros * Ready Ow Fit Earlier Prior Whole NoPut Missing prefix entry suffix Cut Reach.
   assert (Go : forall y fs pt, runs y fs pt ->
       forall pre, prefix = pre ++ fs -> runs (initial i init) pre y ->
-      copying (fst y) (snd y) = None -> empty_expressions (fst (fst y)) -> empty_expressions (fst (fst pt))).
+      copying (fst y) (snd y) = None -> empty_expressions (fst (fst y)) ->
+      copying (fst pt) (snd pt) = None /\ empty_expressions (fst (fst pt))).
   { intros * Path. induction Path as [y|[u node] j [nextU nextV] fs pt Step Rest IH];
-      intros pre Split Beg NoCopy Free;[exact Free|].
+      intros pre Split Beg NoCopy Free;[now split|].
     assert (Full : es = pre ++ j :: (fs ++ suffix)) by now rewrite Cut,Split,<- app_assoc.
     assert (Lt : List.length pre < List.length es) by (rewrite Full,length_app;cbn [List.length];lia).
     pose proof (one_more _ _ _ _ _ Beg Step) as Next.
@@ -19081,7 +19082,19 @@ Proof.
           (conj Save (conj Valid _))))))))). discriminate. }
   assert (Base : empty_expressions NativeUnrTableStorage.empty).
   { split;[reflexivity|intros l q bad;discriminate]. }
-  pose proof (proj1 (Go _ _ _ Reach [] eq_refl (Stay _ _ _ _) eq_refl Base)) as Clear.
+  exact (Go _ _ _ Reach [] eq_refl (Stay _ _ _ _) eq_refl Base).
+Qed.
+
+Lemma local_rows_in_run : forall ctx im init es z, let i := Check ctx im in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> runs (initial i init) es z ->
+  ~ insertion_prefix i init es z -> local_delivery i init es -> ~ ~ first_expression_rows i init es.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Whole NoPut
+    (prefix & entry & suffix & picks & own & h & K & k & tree & front & r & v & e & t & w & post &
+      Cut & Reach & _ & Out & Nonempty & _) Missing.
+  pose proof (proj1 (proj2 (empty_before_rows ctx im init es z Ready Ow Fit Earlier Prior
+    Whole NoPut Missing prefix entry suffix Cut Reach))) as Clear.
   unfold detached in Clear. rewrite Out in Clear. contradiction.
 Qed.
 
@@ -19259,6 +19272,25 @@ Definition insertion_before_terms i init es z :=
     calling (snd y) = Some (at_host i tau own h cmd K) /\
     mutates cmd = true /\ writes_at (memory (src own h)) cmd p.
 
+Lemma insertion_before_rows : forall ctx im init es z, let i := Check ctx im in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> runs (initial i init) es z ->
+  populated_expression i init es -> ~ ~ insertion_before_terms i init es z.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Run Changed Absent.
+  pose proof Changed as (pre & prev & node & rho & owner & out & J & id & cb & args & addr & st & events &
+    reply0 & back & q & g & gen & tree & Lt & Beg & Here & Free & _ & Mut & Writes & _).
+  destruct (NativeUnrCheckSlots.strict_prefix _ _ _ Beg _ _ Run Lt)
+    as (e & mid & rest & Cut & Step & Tail).
+  apply (put_before_terms ctx im init pre prev node rho owner out J id cb args addr Ready Ow Fit
+    (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt))
+    (fun earlier Short => Prior earlier (Nat.lt_trans _ _ _ Short Lt)) Beg Here Mut Writes).
+  intro Accepted.
+  assert (Post : runs (prev,node) (e::rest) z) by (econstructor;eassumption).
+  apply Absent. exists pre,(prev,node),(e::rest),rho,owner,out,J,id,cb,addr,args.
+      exact (conj Cut (conj Beg (conj Post (conj Accepted (conj Free (conj Here (conj Mut Writes))))))).
+Qed.
+
 Theorem table_after_initial_reads :
   (forall ctx im init, let i := Check ctx im in ready i ->
    NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
@@ -19336,40 +19368,24 @@ Proof.
       pose proof (delivery_before_insertion ctx im init es z _ Ready Ow Fit Earlier Prior Run Old Absent) as Move.
       apply (local_rows_in_run ctx im init es z Ready Ow Fit Earlier Prior Run Absent Move).
       intro Write. pose proof (expression_written _ _ _ Ready Ow Fit Earlier Prior Write) as Changed.
-      pose proof Changed as (pre & prev & node & rho & owner & out & J & id & cb & args & addr & st & events &
-        reply0 & back & q & g & gen & tree & Lt & Beg & Here & Free & _ & Mut & Writes & _).
-      destruct (NativeUnrTableLastCache.routed_order _ _ _ _ _ Beg Run)
-        as [Same|[(e & mid & rest & Step & Tail & Cut)|(e & mid & rest & Step & Tail & Cut)]].
-      * pose proof Old as (_ & _ & _ & _ & _ & Query & _).
-        change node with (snd (prev,node)) in Here. rewrite Same in Here.
-        destruct Query as [(sigma & who & live & F & a & k0 & End)|
-          (sigma & who & live & F & a & key & d0 & k0 & End)];
-          pose proof (eq_trans (eq_sym Here) End) as Clash.
-        -- injection Clash. intros. subst id. discriminate Mut.
-        -- discriminate Clash.
-      * apply (put_before_terms ctx im init pre prev node rho owner out J id cb args addr Ready Ow Fit
-          (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt))
-          (fun earlier Short => Prior earlier (Nat.lt_trans _ _ _ Short Lt)) Beg Here Mut Writes).
-        intro Accepted.
-        assert (Post : runs (prev,node) (e::rest) z) by (econstructor;eassumption).
-        apply (Close (Return _ _ _ Cut Post Accepted)). right. split;[exact Table|]. split;[exact Old|].
-        right. split;[exact Absent|]. split;[exact Move|]. split;[exact Write|]. split;[exact Changed|].
-        exists pre,(prev,node),(e::rest),rho,owner,out,J,id,cb,addr,args.
-        exact (conj Cut (conj Beg (conj Post (conj Accepted (conj Free (conj Here (conj Mut Writes))))))).
-      * rewrite Cut,length_app in Lt. lia.
+      apply (insertion_before_rows ctx im init es z Ready Ow Fit Earlier Prior Run Changed).
+      intro Paid. pose proof Paid as
+        (pre & y & post & rho & owner & out & J & id & cb & addr & rest & Cut & _ & RunPost & Accepted & _).
+      apply (Close (Return pre y post Cut RunPost Accepted)). right.
+      exact (conj Table (conj Old (or_intror (conj Absent (conj Move (conj Write (conj Changed Paid))))))).
 Qed.
 
-Lemma accepted_later : forall i init es z,
+Lemma accepted_at_later : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix y tail, es = prefix ++ tail -> runs y tail z ->
-  NativeUnrCheckInputs.accepted_put i init prefix y ->
-  NativeUnrCheckInputs.accepted_put i init es z.
+  forall prefix y tail pre node, es = prefix ++ tail -> runs y tail z ->
+  NativeUnrCheckInputs.accepted_at i init prefix y pre node ->
+  NativeUnrCheckInputs.accepted_at i init es z pre node.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Cut Tail
-    (pre & [r v] & e & rest & rho & owner & out & K & a & field & key & idx & cb &
+  intros * Ready Ow Fit Earlier Prior. intros prefix y tail pre [r v] Cut Tail
+    (e & rest & rho & owner & out & K & a & field & key & idx & cb &
      Part & Beg & Run & Call & Kind).
-  exists pre,(r,v),e,(rest ++ tail),rho,owner,out,K,a,field,key,idx,cb.
+  exists e,(rest ++ tail),rho,owner,out,K,a,field,key,idx,cb.
   split;[now rewrite Cut,Part,<- app_assoc|]. split;[exact Beg|].
   split;[exact (routed_join _ _ _ _ _ Run Tail)|]. split;[exact Call|].
   destruct Kind as [(Eq & b & Move & F & d & term & ty & n & f & L & x & c & Index & Frame & Result)|
@@ -19399,6 +19415,63 @@ Proof.
       (at_host i tau owner saved (cb answer) K) = N)
       by (destruct Done as [[_ See] _];inversion See;reflexivity).
     now rewrite SameMemory in History.
+Qed.
+
+Lemma accepted_later : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix y tail, es = prefix ++ tail -> runs y tail z ->
+  NativeUnrCheckInputs.accepted_put i init prefix y ->
+  NativeUnrCheckInputs.accepted_put i init es z.
+Proof.
+  intros * Ready Ow Fit Earlier Prior prefix y tail Cut Tail (pre & node & Put).
+  exists pre,node. exact (accepted_at_later _ _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ Cut Tail Put).
+Qed.
+
+(* Before the first completed registration or cache insertion, no copy can
+   have started and even detached and nested term trees must still be empty. *)
+Definition first_receipt i init es z :=
+  exists start y, NativeUnrCheckInputs.accepted_at i init es z start y /\
+  forall pre entry tail, start = pre ++ tail -> runs (initial i init) pre entry ->
+    ~ NativeUnrCheckInputs.accepted_put i init pre entry /\
+    copying (fst entry) (snd entry) = None /\ empty_expressions (fst (fst entry)).
+
+Lemma initial_receipt : forall ctx im init es z, let i := Check ctx im in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> runs (initial i init) es z ->
+  NativeUnrCheckInputs.accepted_put i init es z -> ~ ~ first_receipt i init es z.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Whole (start & y & Put) No.
+  remember (List.length start) as n eqn:Len. revert start y Len Put.
+  induction n as [n IH] using lt_wf_ind. intros start y Len Put.
+  pose proof Put as (e & rest & rho & owner & out & K & a & field & key & idx & cb &
+    Split & Reach & Body & _).
+  assert (Bound : List.length start <= List.length es) by (rewrite Split,length_app;lia).
+  pose proof (prior_dispatch _ _ _ _ Earlier Bound) as Old.
+  assert (Before : receivers_before i init (List.length start))
+    by exact (fun earlier Short => Prior earlier (Nat.lt_le_trans _ _ _ Short Bound)).
+  assert (First : ~ NativeUnrCheckInputs.accepted_put i init start y).
+  { intros (pre & x & More). pose proof More as
+      (j & post & sigma & own & h & J & addr & f & arg & index & k & Part & _).
+    apply (IH (List.length pre) ltac:(rewrite Len,Part,length_app;cbn [List.length];lia)
+      pre x eq_refl).
+    exact (accepted_at_later _ _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ Split Body More). }
+  assert (NoPut : ~ insertion_prefix i init start y).
+  { intros (pre & x & post & Cut & _ & Run & Accepted & _).
+    exact (First (accepted_later _ _ _ _ Ready Ow Fit Old Before _ _ _ Cut Run Accepted)). }
+  assert (Missing : ~ first_expression_rows i init start).
+  { intro Rows. apply (insertion_before_rows ctx im init start y Ready Ow Fit Old Before Reach
+      (expression_written _ _ _ Ready Ow Fit Old Before Rows)).
+    intros (pre & x & post & sigma & own & h & J & id & k & addr & args & Cut & _ & Run & Paid & _).
+    exact (First (accepted_later _ _ _ _ Ready Ow Fit Old Before _ _ _ Cut Run Paid)). }
+  apply No. exists start,y. split;[exact Put|]. intros pre entry tail Cut Run. split.
+  - intro Paid. apply First.
+    destruct (between_prefixes _ _ _ Run _ _ tail [] Reach
+      ltac:(rewrite Cut,length_app;lia) ltac:(now rewrite <- Cut,app_nil_r)) as (gap & Eq & Rest).
+    rewrite app_nil_r in Eq. subst gap.
+    exact (accepted_later _ _ _ _ Ready Ow Fit Old Before _ _ _ Cut Rest Paid).
+  - exact (empty_before_rows ctx im init start y Ready Ow Fit Old Before Reach NoPut Missing
+      pre entry tail Cut Run).
 Qed.
 
 From CppL Require NativeUnrCheckCache.
@@ -19434,20 +19507,22 @@ Theorem table_after_insertion :
    (forall a f, declaration_path i init es z s a -> other_table f ->
      NativeUnrCheckCache.field_query s cmd a f ->
      NativeUnrCheckCache.replaced_field i init es z s cmd a f) ->
-   NativeUnrCheckInputs.accepted_put i init es z -> False) ->
+   first_receipt i init es z -> False) ->
   m7 sorted_table.
 Proof.
   intro Close. apply table_after_initial_reads.
   intros ctx im init i Ready Room pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Missing Source Terminal Returned Paid.
   pose proof View as (_ & Ow & Fit & _).
-  apply (Close ctx im init Ready Room pi es r b site u tau cmd K own h
+  apply (initial_receipt ctx im init es z Ready Ow Fit Earlier Prior Run).
+  2: { intro Receipt. apply (Close ctx im init Ready Room pi es r b site u tau cmd K own h
     Run Past View Earlier Owned First Request Prior More Missing Source Terminal Returned).
-  { intros a Path Hit.
-    exact (NativeUnrCheckCache.observed_cache_edit i init es z s a Ready I Ow Fit
-      Earlier Prior Run Path pi tau K cmd Past Hit Missing). }
-  { intros a f Path Other Hit.
-    exact (NativeUnrCheckCache.observed_field_edit i init es z s a f Ready I Ow Fit
-      Earlier Prior Path Other pi tau K cmd Past Hit Missing). }
+    - intros a Path Hit.
+      exact (NativeUnrCheckCache.observed_cache_edit i init es z s a Ready I Ow Fit
+        Earlier Prior Run Path pi tau K cmd Past Hit Missing).
+    - intros a f Path Other Hit.
+      exact (NativeUnrCheckCache.observed_field_edit i init es z s a f Ready I Ow Fit
+        Earlier Prior Path Other pi tau K cmd Past Hit Missing).
+    - exact Receipt. }
   destruct Paid as [Accepted|(_ & _ & [(pre & y & post & Cut & _ & Tail & Accepted & _)|
     (_ & _ & _ & _ & pre & y & post & rho & owner & out & J & id & cb & addr & rest & Cut & _ & Tail & Accepted & _)])].
   - exact Accepted.
