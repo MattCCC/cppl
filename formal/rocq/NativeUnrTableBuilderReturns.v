@@ -19005,6 +19005,99 @@ Proof.
   unfold detached in Clear. rewrite Out in Clear. contradiction.
 Qed.
 
+From CppL Require Import NativeUnrTableWriteFrame NativeUnrTableFieldFrame NativeUnrTableRegionUpdate
+  NativeUnrTableFreshTerms NativeUnrTableAgreement NativeUnrTableLoan NativeUnrTableStored
+  NativeUnrTableMachine NativeUnrTableChangedStep NativeUnrTableNaturalInsert.
+Definition populated_expression i init (es : list event) :=
+  exists prefix u node tau own h K id k rest a site events out back q g gen tree,
+    let p := NativeCxxValue.member (at_cell a) F_terms in
+    let cmd := Invoke id (RLoc p :: rest) k in
+    let s := src own h in let y := at_host i tau own h cmd K in
+    List.length prefix < List.length es /\ runs (initial i init) prefix (u,node) /\
+    calling node = Some y /\ empty_expressions (fst u) /\
+    NativeUnrTableReceivers.linked (fst u) (memory s) (next s) (memory (space (fst u))) cmd /\
+    mutates cmd = true /\ writes_at (memory s) cmd p /\
+    addresses (fst u) p = Some q /\ table_in (memory (space (fst u))) q g Leaf /\
+    NativeUnrTableRouting.locate (fst u) y = Some site /\ walk segment event segment_step (AtSite site y) events (AtClient out back) /\
+    slot out = q /\ table_in (memory (node_store out)) q gen tree /\ tree <> Leaf /\
+    (forall val, lookup a (response_memory back) <> Some (Cell 0 val)).
+
+Lemma expression_written : forall i init es,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> first_expression_rows i init es ->
+  populated_expression i init es.
+Proof.
+  intros * Ready Ow Fit Earlier Prior
+    (pre & r & v & e & t & w & post & l & out & g & gen & tree &
+     Cut & Run & Step & Free & Addr & Old & Write & Save & New & Different).
+  assert (Lt : List.length pre < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
+  rewrite Save in New. change (table_in (memory (node_store out)) (slot out) gen tree) in New.
+  destruct (client_or_member _ _ _ _ _ Step) as [[_ [_ Client]]|(_ & _ & _ & b & E & wait & ctx & st & Text)].
+  { destruct (Client out Write) as (old & p & On). exfalso.
+    exact (proj1 (leaf_loan _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ Lt Run On Write Old) eq_refl). }
+  pose proof (text_origin _ _ _ Ready Ow Fit Earlier _ _ _ (Nat.lt_le_incl _ _ Lt) Run) as Source.
+  destruct Write as (back & After & How).
+  unfold in_text in Source. rewrite Text in Source,How.
+  assert (Receive : exists final, table_step E ctx st = Some (e,final) /\
+         receive E wait final = Some (out,back)) by (destruct b;exact How).
+  destruct Receive as (final & One & Back).
+  destruct Source as (prefix & u & node & site & events & Short & Head & Mem & Call & Found & Course).
+  destruct (prior_call (storage_at_launch NativeUnrTableCacheTag.launched_cache) _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ Short Head Call)
+    as (pi & tau & own & h & K & id & args & k & Caller & Past & Base & Owned & Link).
+  rewrite Caller in Call,Found,Course,Base. rewrite <- Mem in Addr,Old,Free,Found.
+  assert (End : segment_step (AtText E wait ctx st) = Some (e,AtClient out back)).
+  { cbn [segment_step]. rewrite One. unfold deliver. now rewrite Back. }
+  pose proof (include_return _ _ _ _ _ Course End) as Path.
+  pose proof (proj2 (numbered_run _ _ _ _ _ Head)) as Small.
+  destruct (mutates (Invoke id args k)) eqn:Mut.
+  2: { exfalso. apply Different.
+       destruct (src own h) as [M c] eqn:Client. destruct (space (fst u)) as [D m] eqn:Heap.
+       pose proof (proj1 (read_return_memory _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Base Heap Small Link Mut Found Path)) as Same.
+       rewrite Same in New.
+       pose proof (eq_trans (eq_sym (read_table_exact _ _ _ _ New)) (read_table_exact _ _ _ _ Old)) as Read.
+       now injection Read. }
+  destruct (write_at_generation i (fst u) tau own h K (memory (src own h)) (next (src own h)) (memory (space (fst u))) (Invoke id args k) site events E wait ctx st final out back
+    Base Link Mut Found Course Back) as (p & Target & Obj & Fresh & Write & _).
+  pose proof (slot_unique _ _ _ _ (directory_owned _ Owned) Addr Target) as Same.
+  pose proof (header_path _ _ _ (run_shape _ _ _ _ _ Head) Addr) as Shape.
+  pose proof (place_paths _ _ Same) as Loc.
+  assert (Direct : p = NativeCxxValue.member (at_cell (root l)) F_terms).
+  { destruct Obj as [Plain Fields]. rewrite Loc in Fields.
+    cbn [NativeCxxValue.member NativeCxxValue.path] in Fields,Loc.
+    apply Forall_app in Fields as [Only _].
+    destruct (NativeCxxValue.path l) as [|s tail] eqn:Steps.
+    - pose proof (same_root _ _ Same) as Roots. destruct p as [a ver steps].
+      cbn [root version NativeCxxValue.path NativeCxxValue.member] in Plain,Roots,Loc. now subst.
+    - inversion Shape;subst. inversion Only as [|? ? [fld Bad] _]. discriminate. }
+  subst p. set (a := root l) in *.
+  pose proof (NativeUnrTableCacheTag.launched_cache _ _ Ready _ _ _ _ _ _ _ _ _ Head Call Past Base
+    (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Short)) Owned Link) as Cache.
+  destruct (src own h) as [M c] eqn:Client. destruct (space (fst u)) as [D m] eqn:Heap.
+  assert (Rows : exists rest T, args = RLoc (NativeCxxValue.member (at_cell a) F_terms) :: rest /\
+      fetch (response_memory back) (NativeCxxValue.member (at_cell a) F_terms) = Some (map_value T (rows tree))).
+  { destruct Write as [[_ [(j & key & tail & done & ix & Eq & Key)|
+      [(key & done & Eq)|(c0 & addr & ix & done & Bad & _)]]]|(c0 & addr & ix & done & Bad & _)];try discriminate Bad.
+    - injection Eq as -> -> ->.
+      destruct (indexed_reply i (fst u) tau own h K M c D m j _ key tail done ix site _ out back
+        out (response_memory back) Owned Heap Small Base Cache Link Mut Key Found Path (or_introl (conj eq_refl eq_refl)))
+        as (slot0 & g0 & t0 & keys & T & Slot & Result & _ & Row).
+      rewrite Target in Slot. injection Slot as <-.
+      pose proof (read_table_exact _ _ _ _ Result) as Read.
+      rewrite (read_table_exact _ _ _ _ New) in Read. injection Read as <-. eexists _,T. split;[reflexivity|exact Row].
+    - injection Eq as -> -> ->.
+      destruct (typed_reply i (fst u) init pi tau own h K M c D m _ _ T_divisions site _ out back
+        Ready Heap Small Link eq_refl Base Past Found Path) as (slot0 & g0 & t0 & Slot & Result & Row).
+      rewrite Target in Slot. injection Slot as <-.
+      pose proof (read_table_exact _ _ _ _ Result) as Read.
+      rewrite (read_table_exact _ _ _ _ New) in Read. injection Read as <-. eexists _,T_divisions. split;[reflexivity|exact Row]. }
+  destruct Rows as (rest & T & -> & Row).
+  exists prefix,u,node,tau,own,h,K,id,k,rest,a,site,(events ++ [e]),out,back,(slot out),g,gen,tree.
+  cbv zeta. rewrite Client,Heap. cbn [memory next].
+  do 13 (split;[assumption || reflexivity|]). split;[exact Different|].
+  intros val Lookup. apply Different.
+  exact (leaf_returned _ _ _ _ _ _ _ _ _ Fresh Old Lookup Row).
+Qed.
+
 Theorem table_after_initial_reads :
   (forall ctx im init, let i := Check ctx im in ready i ->
    NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
@@ -19032,7 +19125,8 @@ Theorem table_after_initial_reads :
       (at_table p = true /\ earlier_delivery i init es z
         (fun size => NativeUnrCheckResume.ordinary_translation i init es z d (List.length es - size)) /\
        ((insertion_prefix i init es z /\ returned_put i init es z) \/
-        (~ insertion_prefix i init es z /\ local_delivery i init es /\ first_expression_rows i init es)))) ->
+        (~ insertion_prefix i init es z /\ local_delivery i init es /\
+         first_expression_rows i init es /\ populated_expression i init es)))) ->
    False) ->
   m7 sorted_table.
 Proof.
@@ -19070,5 +19164,5 @@ Proof.
       pose proof (delivery_before_insertion ctx im init es z _ Ready Ow Fit Earlier Prior Run Old Absent) as Move.
       apply (local_rows_in_run ctx im init es z Ready Ow Fit Earlier Prior Run Absent Move).
       intro Write. apply Close. right. split;[exact Table|]. split;[exact Old|]. right.
-      exact (conj Absent (conj Move Write)).
+      exact (conj Absent (conj Move (conj Write (expression_written _ _ _ Ready Ow Fit Earlier Prior Write)))).
 Qed.

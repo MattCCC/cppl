@@ -342,6 +342,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.delivery_before_insertion
   NativeUnrTableBuilderReturns.empty_transport
   NativeUnrTableBuilderReturns.local_rows_in_run
+  NativeUnrTableBuilderReturns.expression_written
   NativeUnrTableBuilderReturns.table_after_initial_reads
   NativeUnrTableBuilderReturns.put_before_client
   NativeUnrTableBuilderReturns.active_put
