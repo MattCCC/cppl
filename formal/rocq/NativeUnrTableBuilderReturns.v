@@ -4709,66 +4709,10 @@ Lemma copy_paid_at : forall i init es z,
     client_at i target (choices,Running action K (State M (S n))) /\
     outgoing (fst data) = Some tree /\ rows tree = enc_terms rs /\ snd (snd data) = None.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End
-    ([r point] & tail & site & h & Cut & Beg & Rest & Here & At) Fetch LoadNext Paid.
-  cbn [snd] in Here. subst point.
-  set (ask := Acquire ds action).
-  set (first := at_host i choices own h (Load p k) K).
-  assert (Read : @client_trace_in ClientOnly (actual i) (Running (Load p k) K (State M n))
-    [Action Access] (Running ask K (State M n))).
-  { refine (More _ _ _ (Running ask K (State M n)) _ _ _ _ _).
-    - split;[reflexivity|intros who Mark]. split;[exact I|].
-      refine (NativeUnrTableBirth.reads_value _ _ _ _ Mark Fetch _). intros c xs B. discriminate B.
-    - intros. cbn [step NativeUnrMachine.perform memory]. rewrite Fetch.
-      now rewrite LoadNext.
-    - constructor. }
-  destruct (NativeUnrTableScaleReturn.traced_client _ _ _ _ _ _ _ _ _ _ _ _ _ At Read)
-    as (live & ReadPath & Seen).
-  set (middle := at_host i choices own live ask K).
-  assert (Pay : @client_trace_in ClientOnly (actual i) (Running ask K (State M n))
-    [request] (Running action K (State M (S n)))).
-  { refine (More _ _ _ (Running action K (State M (S n))) _ _ _ _ _).
-    - split;[reflexivity|intros;exact (conj I eq_refl)].
-    - intros. cbn [step NativeUnrMachine.perform ask next]. now rewrite Paid.
-    - constructor. }
-  destruct (NativeUnrTableScaleReturn.traced_client _ _ _ _ _ _ _ _ _ _ _ _ _ Seen Pay)
-    as (after & PayPath & Done).
-  set (last := at_host i choices own after action K).
-  assert (Walk : walk NativeUnrBufferEndpoint.point event non_table_step first
-      [Action Access;request] last).
-  { inversion ReadPath as [|? e next fs ? First Tail];subst e fs.
-    inversion Tail;subst. econstructor;[exact First|exact PayPath]. }
-  destruct (client_prefix _ _ _ Walk r site tail z dest Rest End) as (t & suffix & Split & Link & More).
-  pose proof (routed_join _ _ _ _ _ Beg Link) as Past.
-  split;[exact (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ site eq_refl) Walk)|].
-  assert (Head : non_table_step first = Some (Action Access,middle)).
-  { inversion ReadPath as [|? e next fs ? First Tail];subst e fs. inversion Tail;subst. exact First. }
-  destruct (NativeUnrTableScaleReturn.unarmed_head _ _ _ Head _ _ _ _ Link)
-    as (u & Step & Pending).
-  inversion Pending as [|? ev y fs ? Commit Tail];subst ev fs.
-  assert (Equal : y = (t,(A.outside false site last,0))) by now inversion Tail. subst y.
-  assert (Loaded : fst (snd u) = saved_load (A.outside false site first,0)).
-  { assert (Sel : select (fst r) (A.outside false site first,0) = Some (A.outside false site first,0))
-      by reflexivity.
-    unfold NativeUnrTableRouting.stepP in Step. rewrite Sel in Step.
-    destruct (NativeUnrTablePosted.stepP _) as [[ev w]|];[|discriminate].
-    destruct (prepare _ _) as [h'|];[|discriminate]. now injection Step as _ <- _. }
-  assert (Copy : NativeUnrTableRouting.copying u (A.outside false site middle,0) = Some (actual i,State M n,p,x,ds)).
-  { unfold NativeUnrTableRouting.copying. rewrite Loaded. unfold saved_load.
-    change (match (match fetch (memory (src own h)) p with
-      | Some a => expression_load p a | None => None end) with
-      | Some (l,y) => Some (actual i,src own live,l,y,ds) | None => None end = Some (actual i,State M n,p,x,ds)).
-    rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At),(NativeUnrTableCombination.running_view _ _ _ _ _ _ _ Seen).
-    cbn [memory]. rewrite Fetch. reflexivity. }
-  assert (Lt : List.length pre < List.length es)
-    by (rewrite Cut,Split,length_app;cbn [List.app List.length];lia).
-  destruct (acquired_rows NativeUnrTableCacheTag.launched_cache i init (List.length es)
-    Ready Ow Fit Earlier Prior pre r _ _ u _ _ _ _ _ _ _ t _ rs Lt Beg Step Copy Commit Fetch Paid)
-    as (tree & keys & Out & Rows & _).
-  destruct (NativeUnrTableCopyReceipt.acquire_prepared _ _ _ _ _ _ _ _ _ _ Copy Commit)
-    as (_ & _ & Clear).
-  exists t,site,after,suffix,tree. unfold post. split;[now rewrite Cut,Split,app_assoc|].
-  exact (conj Past (conj More (conj Done (conj Out (conj Rows (f_equal snd Clear)))))).
+  intros * Ready Ow Fit Earlier Prior. intros * End.
+  refine (NativeUnrCheckInputs.copy_before_client i init es z Ready Ow Fit Earlier Prior pre choices own p k action K M n rs x _).
+  intros r site h tail final first node bill Cut Beg Rest At Walk.
+  exact (client_prefix _ _ _ Walk r site tail z dest Rest End).
 Qed.
 
 Lemma paid_cache_return : forall i init es z,
@@ -19098,6 +19042,7 @@ Proof.
   exact (leaf_returned _ _ _ _ _ _ _ _ _ Fresh Old Lookup Row).
 Qed.
 
+From CppL Require NativeUnrCheckCache.
 Theorem table_after_initial_reads :
   (forall ctx im init, let i := Check ctx im in ready i ->
    NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
@@ -19116,7 +19061,9 @@ Theorem table_after_initial_reads :
     end) ->
    ~ row_origin i init n (fst r) cmd s ->
    ((exists q f, cmd = Load q f /\ NativeUnrCheckInputs.settled_load i init es z /\
-       NativeUnrCheckInputs.charged_copies i init es z) \/
+       NativeUnrCheckInputs.charged_copies i init es z /\
+       exists active, NativeUnrCheckCache.cache_birth i init es z active /\
+         NativeUnrCheckInputs.paid_hits i init es z active) \/
      (at_table p = true /\ ~ before_dispatch (initial i init) es /\
       builder_at_request i init es z own h cmd /\ active_during i init es z s
         (fun size => NativeUnrCheckResume.ordinary_translation i init es z d (List.length es - size)))) ->
@@ -19136,13 +19083,16 @@ Proof.
   specialize (Close ctx im init Ready Room pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More Missing).
   pose proof (put_before_client i init es z p Ready Ow Fit Earlier Prior (ex_intro _ site eq_refl)) as Put.
   split.
-  - intros q f Eq Paid. apply Close.
-    + left. exists q,f. split;[exact Eq|]. split;[exact Paid|]. subst cmd.
-      exact (NativeUnrCheckInputs.settled_crossings i init es z tau own h q f K Paid
-        (ex_intro _ site eq_refl) Missing).
-    + subst cmd. destruct Request as (v & l & x & ds & resume & _ & _ & _ & _ & _ & _ & _ & _ & _ & Read & Hit & Ask & _).
+  - intros q f Eq Paid. subst cmd.
+    assert (Terminal : client_terminal i init n z p NativeUnrTableFactorSave.after_payment).
+    { destruct Request as (v & l & x & ds & resume & _ & _ & _ & _ & _ & _ & _ & _ & _ & Read & Hit & Ask & _).
       exact (NativeUnrCheckInputs.charge_terminal i init es r b site u tau own h q f K v l x ds resume
-        Ready Ow Fit Earlier I Read Hit Ask).
+        Ready Ow Fit Earlier I Read Hit Ask). }
+    apply Close.
+    + left. exists q,f. split;[reflexivity|]. split;[exact Paid|]. split.
+      * exact (NativeUnrCheckInputs.settled_crossings i init es z tau own h q f K Paid (proj1 Terminal) Missing).
+      * exact (NativeUnrCheckInputs.settled_hits i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing).
+    + exact Terminal.
     + left. split;[|exact (Put (NativeUnrCheckInputs.settled_put _ _ _ _ Paid))].
       destruct Paid as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Accepted). exact Accepted.
   - intros Table Late At Active.
