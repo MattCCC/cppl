@@ -342,6 +342,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.next_in_run
   NativeUnrTableBuilderReturns.advance_literal
   NativeUnrTableBuilderReturns.table_from_checked_inputs
+  NativeUnrTableBuilderReturns.copy_request
   NativeUnrTableBuilderReturns.charge_after_entry
   NativeUnrTableBuilderReturns.delivery_before_insertion
   NativeUnrTableBuilderReturns.empty_transport
@@ -358,6 +359,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrCheckCache.projected_keys
   NativeUnrCheckCache.observed_field_edit
   NativeUnrTableBuilderReturns.initial_receipt
+  NativeUnrTableBuilderReturns.copies_follow_writes
   NativeUnrTableBuilderReturns.insertion_at_entry
   NativeUnrTableBuilderReturns.table_after_insertion
   NativeUnrTableBuilderReturns.put_before_client

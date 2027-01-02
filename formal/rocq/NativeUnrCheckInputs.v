@@ -693,8 +693,8 @@ Qed.
 (* A coefficient checker returns to its actual continuation before any
    expression-copy demand. The translation reaches its declaration or
    the observed guard prefix already includes a constructor call. *)
-Definition pending_load i init es z :=
-  exists prefix e post previous flag s path picks held mem j args k J,
+Definition pending_load_at i init es z prefix :=
+  exists e post previous flag s path picks held mem j args k J,
     let call := Invoke j args k in let first := at_host i picks held mem call J in
     let x := (previous,(A.outside flag s first,0)) in
     let now := (picks,Running call J (src held mem)) in let M := memory (src held mem) in
@@ -715,6 +715,9 @@ Definition pending_load i init es z :=
       (j = system -> exists pc pl goal ds limits G Fs P,
         system_data M (Invoke j args) pc pl goal ds limits G Fs P /\
         System.emitted_result ds limits G Fs P result) -> False).
+
+Definition pending_load i init es z :=
+  exists prefix, pending_load_at i init es z prefix.
 
 Definition after_declaration i init es z :=
   exists tau q f K own h a,
@@ -782,21 +785,21 @@ pose proof (observed_below i picks held mem (Invoke j args k) J Ow Seen) as Belo
   exact (Limit v depth New Found Bad).
 Qed.
 
-Theorem request_inputs : forall ctx im init es R b site u tau cmd K own h,
+Lemma request_inputs_since : forall floor ctx im init es R b site u tau cmd K own h,
   let i := Check ctx im in let p := at_host i tau own h cmd K in
   let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
   ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
   NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) cmd (src own h) ->
-  (forall q f, cmd = Load q f -> ~ pending_load i init es z) ->
+  (forall q f, cmd = Load q f -> forall start, floor <= List.length start -> ~ pending_load_at i init es z start) ->
   forall prefix e post previous flag s path picks held mem j args k J,
   let call := Invoke j args k in let first := at_host i picks held mem call J in
   let x := (previous,(A.outside flag s first,0)) in
   let now := (picks,Running call J (src held mem)) in let M := memory (src held mem) in
-  es = prefix ++ e :: post -> runs (Route.initial i init) prefix x -> runs x (e :: post) z ->
+  floor <= List.length prefix -> es = prefix ++ e :: post -> runs (Route.initial i init) prefix x -> runs x (e :: post) z ->
   reached i init path now -> B.observes i first now -> kept i (snd now) ->
   boundary j -> bound_call M j args ->
   ((j = system /\ flag = false /\ before_table (B.initial i init) prefix first) \/
-    (at_table p = true /\ returned_translation i init es z (S (List.length post)))) ->
+    returned_translation i init es z (S (List.length post))) ->
   (at_table p = true -> system_inputs M (Invoke j args) \/ checker_inputs M (Invoke j args) -> False) ->
   False.
 Proof.
@@ -805,7 +808,7 @@ Proof.
     let call := Invoke j args k in let first := at_host i picks held mem call J in
     let x := (previous,(A.outside flag s first,0)) in
     let now := (picks,Running call J (src held mem)) in let M := memory (src held mem) in
-    List.length post = len ->
+    List.length post = len -> floor <= List.length prefix ->
     es = prefix ++ e :: post -> runs (Route.initial i init) prefix x -> runs x (e :: post) z ->
     reached i init path now -> B.observes i first now -> kept i (snd now) ->
     boundary j -> bound_call M j args ->
@@ -814,7 +817,7 @@ Proof.
     (at_table p = true -> system_inputs M (Invoke j args) \/ checker_inputs M (Invoke j args) -> False) ->
     False).
   { intro len. induction len as [len IH] using lt_wf_ind.
-    intros * Size Cut Start Rest Past Seen Safe Hit Bound Gate Resume.
+    intros * Size Since Cut Start Rest Past Seen Safe Hit Bound Gate Resume.
     refine (actual_inputs ctx im init path picks j args k J (src held mem) Ow Past Bound _).
     intro Inputs.
     assert (Read : exists q f, cmd = Load q f).
@@ -836,8 +839,10 @@ Proof.
            as (pre & act & tail & r & arm & st & theta & t & own' & s' & id & rs & cont & F &
              Step & Run & Rem & Past' & Seen' & Safe' & Hit' & Short).
          refine (IH (List.length tail) ltac:(now rewrite <- Size)
-           pre act tail r arm st theta t own' s' id rs cont F eq_refl Step Run Rem Past' Seen' Safe' Hit' _
+           pre act tail r arm st theta t own' s' id rs cont F eq_refl _ Step Run Rem Past' Seen' Safe' Hit' _
            (or_intror (translation_before _ _ _ _ _ _ (Nat.le_trans _ _ _ Short (Nat.le_succ_diag_r _)) Previous)) _).
+         - pose proof (f_equal (@List.length event) (eq_trans (eq_sym Cut) Step)) as Sizes.
+           rewrite !length_app in Sizes. cbn [List.length] in Sizes. lia.
          - exact (entered_call i init theta t own' s' id rs cont F Ow I Past' Seen' Safe' Hit').
          - discriminate. }
     assert (Unanswered : forall fs mid suffix rho out d result,
@@ -869,12 +874,14 @@ Proof.
         exact (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj At (conj View
           (conj Later (conj (Nat.le_refl _) Emit))))))))). }
       refine (IH (List.length tail) ltac:(rewrite <- Size; exact (Nat.lt_le_trans _ _ _ Short Less))
-        pre act tail r arm st theta t own' s' id rs cont F eq_refl Step Run Rem Past' Seen' Safe' Hit' _
+        pre act tail r arm st theta t own' s' id rs cont F eq_refl _ Step Run Rem Past' Seen' Safe' Hit' _
         (or_intror (translation_before _ _ _ _ _ _ Short Previous)) _).
+      - pose proof (f_equal (@List.length event) (eq_trans (eq_sym Cut) Step)) as Sizes.
+        rewrite !length_app in Sizes. cbn [List.length] in Sizes. lia.
       - exact (entered_call i init theta t own' s' id rs cont F Ow I Past' Seen' Safe' Hit').
       - unfold p. rewrite Is. discriminate. }
-    apply (Missing q f Is).
-    exists prefix,e,post,previous,flag,s,path,picks,held,mem,j,args,k,J.
+    apply (Missing q f Is prefix Since).
+    exists e,post,previous,flag,s,path,picks,held,mem,j,args,k,J.
     refine (conj Cut (conj Start (conj Rest (conj Past (conj Seen (conj Safe (conj Hit
       (conj Bound (conj _ (conj SystemInputs (conj _ Unanswered))))))))))).
     { destruct Gate as [First|EarlierReturn];[now left|right].
@@ -942,10 +949,35 @@ Proof.
     - exfalso. refine (Unanswered fs mid suffix rho out d result Split Body Tail At View Later
         (emitted_value _ _ _ _ _ _ _ Good) _).
       intros _. exists pc,pl,goal,ds,limits,G,Fs,P. exact (conj Input Good). }
-  intros * Cut Start Rest Past Seen Safe Hit Bound Gate Resume.
-  refine (Stop _ prefix e post previous flag s path picks held mem j args k J
-    eq_refl Cut Start Rest Past Seen Safe Hit Bound _ Resume).
-  destruct Gate as [First|[_ Prior]];[now left|now right].
+  intros * Since Cut Start Rest Past Seen Safe Hit Bound Gate Resume.
+  exact (Stop _ prefix e post previous flag s path picks held mem j args k J
+    eq_refl Since Cut Start Rest Past Seen Safe Hit Bound Gate Resume).
+Qed.
+
+Theorem request_inputs : forall ctx im init es R b site u tau cmd K own h,
+  let i := Check ctx im in let p := at_host i tau own h cmd K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) cmd (src own h) ->
+  (forall q f, cmd = Load q f -> ~ pending_load i init es z) ->
+  forall prefix e post previous flag s path picks held mem j args k J,
+  let call := Invoke j args k in let first := at_host i picks held mem call J in
+  let x := (previous,(A.outside flag s first,0)) in
+  let now := (picks,Running call J (src held mem)) in let M := memory (src held mem) in
+  es = prefix ++ e :: post -> runs (Route.initial i init) prefix x -> runs x (e :: post) z ->
+  reached i init path now -> B.observes i first now -> kept i (snd now) ->
+  boundary j -> bound_call M j args ->
+  ((j = system /\ flag = false /\ before_table (B.initial i init) prefix first) \/
+    (at_table p = true /\ returned_translation i init es z (S (List.length post)))) ->
+  (at_table p = true -> system_inputs M (Invoke j args) \/ checker_inputs M (Invoke j args) -> False) ->
+  False.
+Proof.
+  intros * Ready Ow Fit Earlier Request Missing. intros * Cut Start Rest Past Seen Safe Hit Bound Gate Resume.
+  refine (request_inputs_since 0 ctx im init es R b site u tau cmd K own h Ready Ow Fit Earlier Request _
+    prefix e post previous flag s path picks held mem j args k J (Nat.le_0_l _) Cut Start Rest Past Seen Safe
+    Hit Bound _ Resume).
+  - intros q f Eq pre _ Pending. apply (Missing q f Eq). now exists pre.
+  - destruct Gate as [First|[_ Prior]];[now left|now right].
 Qed.
 
 From CppL Require NativeUnrTableBuildPoly NativeUnrTableBuildPrefixKey NativeUnrTableRequests

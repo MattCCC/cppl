@@ -326,6 +326,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.observed_below
   NativeUnrCheckInputs.entering_heap
   NativeUnrCheckInputs.copy_after_builder
+  NativeUnrCheckInputs.request_inputs_since
   NativeUnrCheckInputs.request_inputs
   NativeUnrCheckInputs.first_factor_at_load
   NativeUnrCheckInputs.prepared_after_load

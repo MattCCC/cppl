@@ -558,6 +558,19 @@ Proof.
     as [Found|[Active|More]]; [now left|right;now left|right;right;now left].
 Qed.
 
+Definition guarded_entry i init es z size :=
+  exists prefix entry suffix previous flag st pi picks held mem j args k J,
+    let c := Invoke j args k in let first := at_host i picks held mem c J in
+    let now := (picks,Running c J (src held mem)) in
+    es = prefix ++ entry :: suffix /\ List.length prefix = size /\
+    runs (Route.initial i init) prefix (previous,(A.outside flag st first,0)) /\
+    runs (previous,(A.outside flag st first,0)) (entry :: suffix) z /\
+    reached i init pi now /\ B.observes i first now /\ kept true i (snd now) /\
+    boundary j /\ bound_call (memory (src held mem)) j args.
+
+Definition resumed_after i init es z d size :=
+  ordinary_translation i init es z d (List.length es - size) /\ guarded_entry i init es z size.
+
 (* A completed call can contribute to the current request only by
    handing a result back to its public continuation. Shorten the
    actual suffix, preserving all the picks and the very same store. *)
@@ -587,7 +600,8 @@ Lemma request_during : forall i init es R b site u tau cmd K own h,
   (NativeUnrTablePickedHost.at_table p = true ->
     NativeUnrTableSorted.builder_at_request i init es z own h cmd ->
     Read.pending_during i init es z own h
-      (fun size => returned_translation i init es z (List.length es - size)) target -> target) ->
+      (fun size => returned_translation i init es z (List.length es - size) /\
+        guarded_entry i init es z size) target -> target) ->
   target.
 Proof.
   intros * Ready Ow Fit Check Run PastRows Demand PriorRows Other Known Continue.
@@ -605,8 +619,12 @@ Proof.
       target Known _ _).
     { intros BuilderAt Pending. refine (Continue At BuilderAt _).
       refine (Read.pending_history _ _ _ _ _ _ _ _ _ _ _ (fun done => done) Pending).
-      intros size [-> _]. refine (translation_before _ _ _ _ _ _ _ EarlierCall).
-      rewrite Cut,length_app. cbn [List.length]. lia. }
+      intros size [-> _]. split.
+      - refine (translation_before _ _ _ _ _ _ _ EarlierCall).
+        rewrite Cut,length_app. cbn [List.length]. lia.
+      - exists prefix,e,post,prev,flag,s,pi,picks,held,mem,j,args,k,J.
+        exact (conj Cut (conj eq_refl (conj Start (conj Rest (conj Past (conj Seen (conj Safe (conj Hit
+          (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit))))))))). }
     intros bound Tight More Return.
     assert (Lt : bound < left) by exact (Nat.le_lt_trans _ _ _ Tight Short).
     refine (IH _ Lt At _ More).
