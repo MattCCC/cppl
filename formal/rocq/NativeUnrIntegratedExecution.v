@@ -15,7 +15,7 @@ From CppL Require NativeUnrHistory NativeCxxLogic NativeUnrInputBoxes NativeUnrP
   NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrPrimitiveEntry
   NativeUnrPrimitiveReferences NativeUnrPrimitiveAlgorithms NativeCxxHeap NativeCxxHeapLogic
   NativeUnrSpecialStores NativeUnrCallCoverage NativeUnrIntegratedOrder NativeUnrBufferReply
-  NativeUnrFrameRepresentation NativeUnrFrameHistory.
+  NativeUnrFrameRepresentation NativeUnrFrameHistory NativeUnrFramePlacement NativeUnrFrameCleanup.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -202,7 +202,9 @@ Definition storage prior i sigma pi es u :=
           pi n = reply_at A n /\ serve (environment (named i pi)) n 0 ds = serve A n 0 ds /\
           paid E n 0 ds /\ follows (RequestAt n 0 ds) stop
       | PRunning (Invoke j args k) K own h =>
-          j = 83%positive -> built_frame prior i sigma pi es P rho args k K own h
+          (j = 83%positive -> built_frame prior i sigma pi es P rho args k K own h) /\
+          (j = 88%positive -> join own 88 args = JMember ->
+            NativeUnrFrameCleanup.disposed prior i sigma pi es P rho args k K own h)
       | PInside m (BRunning (BAcquire ds k) K h) =>
           let n := next (client h) in
           let stop := match serve A n 0 ds with
@@ -259,8 +261,9 @@ Proof.
     split; [exact Reply|]. split.
     + rewrite answered_environment. exact (NativeUnrBufferReply.reply_serves A pi n Reply 0 needs).
     + exact (conj (paid_here _ _ _ _) (proj2 (Next _ _ Step))).
-  - intro Entry. rewrite Entry in Path.
-    exact (frame_construction prior _ _ _ _ _ _ _ _ _ _ _ Begin Path).
+  - split; intro Entry; rewrite Entry in Path.
+    + exact (frame_construction prior _ _ _ _ _ _ _ _ _ _ _ Begin Path).
+    + exact (NativeUnrFrameCleanup.destruction prior _ _ _ _ _ _ _ _ _ _ _ Begin Path).
   - destruct b; try exact I;
       unfold stepP, advance, ppace in Next;
       cbn [fst snd pstep pleave bstep NativeUnrBufferMachine.perform parranges] in Next.
@@ -326,7 +329,8 @@ Definition finished prior f i sigma pi es u :=
   let j := named i rho in let F := environment j in
   let b := launch i sigma rho in
   checked_growth u /\ memory_at u /\ frame_layout u /\
-  NativeUnrFrameHistory.accounted prior i sigma es u /\ storage prior i sigma pi es u /\
+  NativeUnrFrameHistory.accounted prior i sigma es u /\
+  NativeUnrFramePlacement.addresses prior i sigma es u /\ storage prior i sigma pi es u /\
   NativeUnrRetirement.ended es u /\
   NativeUnrMemberOrders.arguments_at prior i sigma pi es u /\
   NativeUnrRelocationOrder.ordered prior i sigma pi es u /\
@@ -376,7 +380,8 @@ Proof.
     destruct c; try exact I. exact (frame_length prior _ _ _ _ _ _ _ _ _ _ _ Begin Prefix). }
   split; [exact (memory_prefix prior _ _ _ _ Begin Prefix)|].
   split; [exact (frame_images prior _ _ _ _ _ _ Begin Prefix)|].
-  split; [exact (NativeUnrFrameHistory.prefix prior _ _ _ _ _ _ Begin Prefix)|].
+  pose proof (NativeUnrFrameHistory.prefix prior _ _ _ _ _ _ Begin Prefix) as Ledger.
+  split; [exact Ledger|]. split; [exact (NativeUnrFramePlacement.prefix _ _ _ _ _ Ledger)|].
   split; [exact (allocation prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrRetirement.prefix prior _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrMemberOrders.both_orders prior _ _ _ _ _ _ Begin Prefix)|].

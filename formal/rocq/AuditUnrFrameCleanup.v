@@ -1,0 +1,4 @@
+From CppL Require NativeUnrFrameCleanup.
+Print Assumptions NativeUnrFrameCleanup.destruction.
+Print Assumptions NativeUnrFrameCleanup.release_count.
+Print Assumptions NativeUnrFrameCleanup.call_text.
