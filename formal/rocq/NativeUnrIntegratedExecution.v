@@ -14,7 +14,8 @@ From CppL Require NativeUnrHistory NativeCxxLogic NativeUnrInputBoxes NativeUnrP
   NativeUnrRetirement NativeUnrMemberOrders NativeUnrRelocationOrder
   NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrPrimitiveEntry
   NativeUnrPrimitiveReferences NativeUnrPrimitiveAlgorithms NativeCxxHeap NativeCxxHeapLogic
-  NativeUnrSpecialStores NativeUnrCallCoverage NativeUnrIntegratedOrder NativeUnrBufferReply.
+  NativeUnrSpecialStores NativeUnrCallCoverage NativeUnrIntegratedOrder NativeUnrBufferReply
+  NativeUnrFrameRepresentation.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -278,6 +279,29 @@ Proof.
         exact (proj2 (Next _ _ eq_refl)) end.
 Qed.
 
+(* A pending member keeps the caller's entry image. Its local relocation
+   can temporarily split the elements between two allocations. *)
+Definition frame_layout (u : stage point) :=
+  match u with
+  | Within _ (E,(_,PRunning _ _ own h))
+  | Within _ (E,(_,PUnwound _ _ own h)) => NativeUnrFrameRepresentation.images E own h
+  | Within _ (E,(_,PInside m _)) => NativeUnrFrameRepresentation.images E (p_held m) (p_store m)
+  | _ => True
+  end.
+
+Local Lemma frame_images : forall prior f i sigma pi es u,
+  let H := integrated prior in let s := launch i sigma pi in
+  start H source_octets f s -> NativeUnrTarget.path H s es u -> frame_layout u.
+Proof.
+  intros prior f i sigma pi es [|[E [rho p]]] H s Start Path; [exact I|].
+  destruct (NativeUnrIntegrated.inside prior _ _ _ _ _ _ Start Path)
+    as (gs & _ & _ & _ & _ & _ & [_ All] & W).
+  destruct (All _ _ W) as (_ & [tau d] & [Eq [_ [_ [[_ Seen] _]]]] & _).
+  cbn [fst] in Eq. subst E. cbn [snd] in Seen.
+  destruct p; try exact I; apply NativeUnrFrameRepresentation.represented;
+    inversion Seen; subst; match goal with Ht : tidy _ _ _ |- _ => exact (proj1 Ht) end.
+Qed.
+
 Definition checked_growth (u : stage point) :=
   match u with
   | Within _ (E,(_,PRunning (Invoke j args _) _ own h)) =>
@@ -301,7 +325,7 @@ Definition finished prior f i sigma pi es u :=
   let E := allocator (environment i) in let rho := fixed_by E pi in
   let j := named i rho in let F := environment j in
   let b := launch i sigma rho in
-  checked_growth u /\ memory_at u /\ storage prior i sigma pi es u /\
+  checked_growth u /\ memory_at u /\ frame_layout u /\ storage prior i sigma pi es u /\
   NativeUnrRetirement.ended es u /\
   NativeUnrMemberOrders.arguments_at prior i sigma pi es u /\
   NativeUnrRelocationOrder.ordered prior i sigma pi es u /\
@@ -349,6 +373,7 @@ Proof.
   { destruct u as [|[P [tau [c K own h| | |]]]]; try exact I.
     destruct c; try exact I. exact (frame_length prior _ _ _ _ _ _ _ _ _ _ _ Begin Prefix). }
   split; [exact (memory_prefix prior _ _ _ _ Begin Prefix)|].
+  split; [exact (frame_images prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact (allocation prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrRetirement.prefix prior _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrMemberOrders.both_orders prior _ _ _ _ _ _ Begin Prefix)|].
