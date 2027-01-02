@@ -605,22 +605,48 @@ Definition field_rows i sigma n R s p T rows :=
   indexed_history i sigma n R s p T rows \/
   (i_order T <> None /\ typed_history i sigma n R s p T rows).
 
-Lemma saved_rows : empty_at_launch ->
+(* Keep the physical frame and the member's actual response together.
+   A size observation does not need equality of every row payload. *)
+Definition field_image i sigma n x post (z : point) a f :=
+  exists site back q T rows,
+    snd (A.active (fst (snd x))) = AtClient site back /\
+    fetch (response_memory back) (field a f) = Some (map_value T rows) /\
+    field_window a f q x post /\
+    forall s, fetch (memory s) (field a f) = Some (map_value T rows) ->
+      field_rows i sigma n (fst (fst z)) s (field a f) T rows.
+
+Lemma rows_at_image : empty_at_launch ->
   forall i sigma n, ready i -> owed i -> fit (environment i) ->
   earlier i sigma n -> receivers_before i sigma n ->
-  forall pre x post z back a f s q, f <> F_values_ ->
+  forall pre x post z a f s,
   runs (initial i sigma) pre x -> runs x post z ->
   List.length pre + List.length post <= n ->
-  member_saved i sigma n (field a f) (fst (fst x)) (snd x) back ->
-  addresses (fst (fst x)) (field a f) = Some q -> field_window a f q x post ->
+  field_image i sigma n x post z a f ->
   (forall last, P.observes i (snd z) last -> NativeUnrOpaque.store_of (snd last) = Some s /\
     ~ NativeUnrTableStable.retired a (snd last)) ->
   (exists T rows, field_rows i sigma n (fst (fst z)) s (field a f) T rows) \/
   field_write i sigma n z a f.
 Proof.
-  intros Empty i sigma n Ready Ow Fit Earlier Inputs pre x post z back a f s q Other Begin Walk Bound
+  intro Empty. intros * Ready Ow Fit Earlier Inputs. intros * Start Tail Bound
+    (site & back & q & T & rows & Here & After & Window & Stored) Live.
+  destruct (field_response Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ _ _
+    Start Tail Bound Here After Live Window) as [Get|Changed];[left|now right].
+  exists T,rows. exact (Stored s Get).
+Qed.
+
+Lemma saved_image : empty_at_launch ->
+  forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall pre x post z back a f q, f <> F_values_ ->
+  runs (initial i sigma) pre x -> runs x post z ->
+  List.length pre + List.length post <= n ->
+  member_saved i sigma n (field a f) (fst (fst x)) (snd x) back ->
+  addresses (fst (fst x)) (field a f) = Some q -> field_window a f q x post ->
+  field_image i sigma n x post z a f.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs pre x post z back a f q Other Begin Walk Bound
     (prefix & u & v & tau & own & h & K & id & args & k & site & fs & returned &
-      Lt & Run & Call & Found & Path & Put & Edit & End & Saved) Addr Window Live.
+      Lt & Run & Call & Found & Path & Put & Edit & End & Saved) Addr Window.
   assert (Safe : forall r, addresses (fst u) (field a f) = Some r -> passes_table (field a f) r x post).
   { intros r Got. rewrite Saved in Addr. change (addresses (fst u) (field a f) = Some q) in Addr.
     rewrite Got in Addr. injection Addr as ->. exact (proj1 Window). }
@@ -638,9 +664,8 @@ Proof.
     destruct (indexed_reply i (fst u) tau own h K M c D m op (field a f) key tail cont ix
       site fs returned back returned (response_memory back) Owned Heap Small Base Cache Link Put Key Found Path Done)
       as (slot & tag & t & keys & T & _ & _ & _ & At).
-    destruct (field_response Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ _ _
-      Begin Walk Bound End At Live Window) as [Get|Change];[|now right].
-    left. exists T,(rows t). left. split;[exact Get|]. apply IndexedHere. right. right.
+    exists returned,back,q,T,(rows t).
+    split;[exact End|]. split;[exact At|]. split;[exact Window|]. intros s Get. left. split;[exact Get|]. apply IndexedHere. right. right.
     exists prefix,u,v,tau,own,h,K,op,key,ix,tail,cont,site,fs,returned,back,
       returned,(response_memory back),pre,x,post,z.
     cbn zeta. rewrite Start.
@@ -654,25 +679,44 @@ Proof.
     destruct Tag as (T & Order & Shape).
     destruct (typed_reply i (fst u) sigma pi tau own h K M c D m _ (field a f) T site fs returned back
       Ready Heap Small Link Shape Base Past Found Path) as (slot & tag & t & _ & _ & At).
-    destruct (field_response Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ _ _
-      Begin Walk Bound End At Live Window) as [Get|Change];[|now right].
-    left. exists T,(rows t). right. split;[exact Order|]. split;[exact Get|]. right.
+    exists returned,back,q,T,(rows t).
+    split;[exact End|]. split;[exact At|]. split;[exact Window|]. intros s Get. right. split;[exact Order|]. split;[exact Get|]. right.
     exists prefix,u,v,tau,own,h,K,id,args,k,site,fs,returned,back,pre,x,post,z.
     exact (conj Lt (conj Run (conj Call (conj Shape (conj Found (conj Path
       (conj Bound (conj Begin (conj Saved (conj Walk (conj eq_refl (or_introl (conj Safe At))))))))))))).
   - exfalso. apply Other. now injection Eq.
 Qed.
 
+Lemma saved_rows : empty_at_launch ->
+  forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall pre x post z back a f s q, f <> F_values_ ->
+  runs (initial i sigma) pre x -> runs x post z ->
+  List.length pre + List.length post <= n ->
+  member_saved i sigma n (field a f) (fst (fst x)) (snd x) back ->
+  addresses (fst (fst x)) (field a f) = Some q -> field_window a f q x post ->
+  (forall last, P.observes i (snd z) last -> NativeUnrOpaque.store_of (snd last) = Some s /\
+    ~ NativeUnrTableStable.retired a (snd last)) ->
+  (exists T rows, field_rows i sigma n (fst (fst z)) s (field a f) T rows) \/
+  field_write i sigma n z a f.
+Proof.
+  intro Empty. intros * Ready Ow Fit Earlier Inputs. intros * Other Begin Walk Bound Found Addr Window Live.
+  refine (rows_at_image Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _
+    Begin Walk Bound _ Live).
+  exact (saved_image Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _
+    Other Begin Walk Bound Found Addr Window).
+Qed.
+
 Definition other_table f := f = F_divisions_ \/ f = F_variables_ \/ f = F_ranges_.
 
 (* Follow the actual Builder address until the last return to that field.
    A table loan cannot reach these slots. *)
-Theorem builder_rows : empty_at_launch ->
+Lemma builder_image_at : empty_at_launch ->
   forall i sigma, ready i -> owed i -> fit (environment i) ->
   forall es z s a f, earlier i sigma (List.length es) -> receivers_before i sigma (List.length es) ->
   builder_lifetime i sigma es z s a -> other_table f ->
-  ((exists T rows, field_rows i sigma (List.length es) (fst (fst z)) s (field a f) T rows) \/
-  field_write i sigma (List.length es) z a f) /\
+  (exists pre x post, es = pre ++ post /\ runs (initial i sigma) pre x /\
+    runs x post z /\ field_image i sigma (List.length es) x post z a f) /\
   ((forall R v back, ~ member_saved i sigma (List.length es) (field a f) R v back) ->
    forall T, fetch (memory s) (field a f) = Some (map_value T []) ->
    known_read i sigma (List.length es) (fst (fst z)) s (field a f)).
@@ -707,13 +751,16 @@ Proof.
     as [Safe|(prior & y & rest & back & Parts & Reach & Run & Found & Receipt & Safe)].
   2: { split;[|intro No;exfalso;exact (No _ _ _ Receipt)].
        assert (Other : f <> F_values_) by (destruct Kind as [->|[->| ->]];discriminate).
-       exact (saved_rows Empty i sigma (List.length es) Ready Ow Fit Earlier Inputs
-         ((pre ++ [e]) ++ prior) y rest z back a f s slot Other
-         (routed_join _ _ _ _ _ Through Reach) Run
-         ltac:(rewrite Parts,(length_app prior rest) in Len;rewrite (length_app (pre ++ [e]) prior);lia) Receipt Found Safe Live). }
-  assert (AtBirth : forall T, fetch (memory s) (field a f) = Some (map_value T []) ->
+       exists ((pre ++ [e]) ++ prior),y,rest.
+       assert (To : runs (initial i sigma) ((pre ++ [e]) ++ prior) y)
+         by exact (routed_join _ _ _ _ _ Through Reach).
+       split;[rewrite Split,Parts,<- !app_assoc;reflexivity|]. split;[exact To|]. split;[exact Run|].
+       exact (saved_image Empty i sigma (List.length es) Ready Ow Fit Earlier Inputs
+         ((pre ++ [e]) ++ prior) y rest z back a f slot Other To Run
+         ltac:(rewrite Parts,(length_app prior rest) in Len;rewrite (length_app (pre ++ [e]) prior);lia) Receipt Found Safe). }
+  assert (AtBirth : forall s T, fetch (memory s) (field a f) = Some (map_value T []) ->
       known_read i sigma (List.length es) (fst (fst z)) s (field a f)).
-  { intros T Fetch.
+  { intros s0 T Fetch.
     exists (pre ++ [e]),(t,w),post,z.
     split;[exact Len|]. split;[exact Through|]. split;[exact Tail|]. split;[reflexivity|]. split.
     - right. intros j SomeJ. change (addresses (fst t) (field a f) = Some j) in SomeJ.
@@ -723,7 +770,7 @@ Proof.
       split;[rewrite Split,length_app;cbn [List.length];lia|].
       split;[exact Prefix|]. split;[exact Step|]. split;[exact Fetch|].
       split;[reflexivity|]. split;[reflexivity|]. destruct Kind as [->|[->| ->]];cbn [In];auto. }
-  split;[|intros _;exact AtBirth].
+  split;[|intros _;exact (AtBirth s)].
   assert (Is : NativeUnrTableCacheOrigin.declared_at (field a f)
     (A.Point (b,AtClient site (E,(tau,H.PRunning (Begin val k) K own h))) c notes policy,m) e).
   { exists b,site,E,tau,K,own,h. unfold val,NativeUnrTableBuilder.empty_builder,enc_builder in Started.
@@ -737,10 +784,30 @@ Proof.
     - exists T_variables. reflexivity.
     - exists T_ranges. reflexivity. }
   destruct Initial as [T Init].
-  destruct (field_response Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ out back a f T [] s slot
-    Through Tail Len Active Init Live Safe) as [Fetch|Bad];[|now right].
-  left. exists T,[]. left. split;[exact Fetch|]. apply IndexedHere. left. split;[reflexivity|]. left.
-  exact (AtBirth T Fetch).
+  exists (pre ++ [e]),(t,w),post. split;[rewrite Split,<-app_assoc;reflexivity|].
+  split;[exact Through|]. split;[exact Tail|]. exists out,back,slot,T,[].
+  split;[exact Active|]. split;[exact Init|]. split;[exact Safe|].
+  intros state Fetch. left. split;[exact Fetch|]. apply IndexedHere. left. split;[reflexivity|]. left.
+  exact (AtBirth state T Fetch).
+Qed.
+
+Theorem builder_rows : empty_at_launch ->
+  forall i sigma, ready i -> owed i -> fit (environment i) ->
+  forall es z s a f, earlier i sigma (List.length es) -> receivers_before i sigma (List.length es) ->
+  builder_lifetime i sigma es z s a -> other_table f ->
+  ((exists T rows, field_rows i sigma (List.length es) (fst (fst z)) s (field a f) T rows) \/
+  field_write i sigma (List.length es) z a f) /\
+  ((forall R v back, ~ member_saved i sigma (List.length es) (field a f) R v back) ->
+   forall T, fetch (memory s) (field a f) = Some (map_value T []) ->
+   known_read i sigma (List.length es) (fst (fst z)) s (field a f)).
+Proof.
+  intro Empty. intros * Ready Ow Fit. intros * Earlier Inputs Builder Kind.
+  destruct (builder_image_at Empty _ _ Ready Ow Fit _ _ _ _ _ Earlier Inputs Builder Kind)
+    as [(pre & x & post & Cut & Start & Path & Stored) Fresh].
+  split;[|exact Fresh].
+  exact (rows_at_image Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _
+    Start Path ltac:(rewrite Cut,length_app;lia) Stored
+    (proj1 (proj2 (builder_field _ _ _ _ _ _ Ready Ow Fit Earlier Builder)))).
 Qed.
 
 Lemma physical_rows : empty_at_launch -> forall i sigma n,

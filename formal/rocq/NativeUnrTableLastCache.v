@@ -104,7 +104,7 @@ Proof.
   { assert (Effects : text_preserves a v w \/
         exists addr idx next, Invoke id args k =
           Invoke 137 [RLoc p;RLoc (at_cell addr);RLoc (at_cell idx)] next).
-    { unfold text_preserves. rewrite Text,After,Caller. cbn [snd client_memory].
+    { unfold text_preserves,preserves_map. rewrite Text,After,Caller. cbn [snd client_memory].
       destruct (src own h) as [M c] eqn:Client. destruct (space (fst u)) as [D m] eqn:Heap.
       destruct (mutates (Invoke id args k)) eqn:Mut.
       - exact (write_return i (fst u) tau own h K M c D _ site events E wait ctx st final s back a
@@ -298,9 +298,9 @@ Proof.
   - right. exists returned,back,rows. exact (conj End (conj Get eq_refl)).
 Qed.
 
-Lemma protected_after : forall a x es before y e w post, protected_suffix a x es ->
+Lemma protected_map_after : forall f T a x es before y e w post, protected_map a f T x es ->
   es = before ++ e :: post -> runs x before y -> stepP y = Some (e,w) ->
-  protected_suffix a w post.
+  protected_map a f T w post.
 Proof.
   intros * Safe Split Before Step pre u ev last tail Parts Walk One.
   eapply (Safe ((before ++ [e]) ++ pre) u ev last tail).
@@ -309,23 +309,28 @@ Proof.
   - exact One.
 Qed.
 
-Definition client_loss i sigma rows a x post z :=
-  let p := field a F_values_ in
+Lemma protected_after : forall a x es before y e w post, protected_suffix a x es ->
+  es = before ++ e :: post -> runs x before y -> stepP y = Some (e,w) ->
+  protected_suffix a w post.
+Proof. exact (protected_map_after F_values_ T_values). Qed.
+
+Definition field_loss f T i sigma rows a x post z :=
+  let p := field a f in
   exists pre y e w rest, post = pre ++ e :: rest /\ runs x pre y /\
-    changed_step i sigma T_values rows p y e w /\
-    changed_client i sigma (snd y) e (snd w) p T_values rows /\ runs w rest z /\
+    changed_step i sigma T rows p y e w /\
+    changed_client i sigma (snd y) e (snd w) p T rows /\ runs w rest z /\
     exists b start pi d back,
       let client := A.client_point (fst (snd y)) in
       A.active (fst (snd y)) = (b,AtClient start client) /\
       past_to i sigma pi d /\ B.observes i client d /\
       at_table client = false /\ B.stepP client = Some (e,back) /\
-      fetch (client_memory client) p = Some (map_value T_values rows) /\
-      fetch (client_memory back) p <> Some (map_value T_values rows) /\ protected_suffix a w rest.
+      fetch (client_memory client) p = Some (map_value T rows) /\
+      fetch (client_memory back) p <> Some (map_value T rows) /\ protected_map a f T w rest.
 
-Lemma only_client_loss : forall i sigma rows a x post z,
-  protected_suffix a x post ->
-  changed_on i sigma T_values rows (field a F_values_) x post z ->
-  client_loss i sigma rows a x post z.
+Lemma only_field_loss : forall f T i sigma rows a x post z,
+  protected_map a f T x post ->
+  changed_on i sigma T rows (field a f) x post z ->
+  field_loss f T i sigma rows a x post z.
 Proof.
   intros * Safe (pre & y & e & w & rest & Split & Before & Change & Client & Run).
   exists pre,y,e,w,rest. split;[exact Split|]. split;[exact Before|].
@@ -333,13 +338,22 @@ Proof.
   destruct Client as (b & site & back & End & _ & Get & Lost & _ &
     [(b0 & E & wait & ctx & st & final & Text & _)|(b0 & start & pi & d & Here & Past & View & Outside & Move)]).
   - destruct Change as (pi & d & fs & last & s & g & t & _ & _ & Step & _).
-    specialize (Safe _ _ _ _ _ Split Before Step). unfold text_preserves in Safe.
+    specialize (Safe _ _ _ _ _ Split Before Step). unfold preserves_map in Safe.
     rewrite Text,End in Safe. exfalso. exact (Lost (Safe _ Get)).
   - exists b0,start,pi,d,back.
     destruct Change as (pi' & d' & fs & last & s & g & t & _ & _ & Step & _).
     exact (conj Here (conj Past (conj View (conj Outside (conj Move
-      (conj Get (conj Lost (protected_after _ _ _ _ _ _ _ _ Safe Split Before Step)))))))).
+      (conj Get (conj Lost (protected_map_after _ _ _ _ _ _ _ _ _ _ Safe Split Before Step)))))))).
 Qed.
+
+
+Definition client_loss := field_loss F_values_ T_values.
+
+Lemma only_client_loss : forall i sigma rows a x post z,
+  protected_suffix a x post ->
+  changed_on i sigma T_values rows (field a F_values_) x post z ->
+  client_loss i sigma rows a x post z.
+Proof. exact (only_field_loss F_values_ T_values). Qed.
 
 Definition cache_interference i sigma es z s a :=
   let p := field a F_values_ in

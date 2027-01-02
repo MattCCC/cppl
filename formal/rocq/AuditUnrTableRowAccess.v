@@ -15,6 +15,9 @@ Print Assumptions NativeUnrTableRowAccess.write_term_row
   NativeUnrTableRowAccess.typed_reply
   NativeUnrTableRowAccess.typed_table
   NativeUnrTableRowAccess.field_response
+  NativeUnrTableRowAccess.rows_at_image
+  NativeUnrTableRowAccess.saved_image
+  NativeUnrTableRowAccess.builder_image_at
   NativeUnrTableRowAccess.saved_rows
   NativeUnrTableRowAccess.builder_rows
   NativeUnrTableRowAccess.physical_rows

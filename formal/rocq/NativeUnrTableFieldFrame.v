@@ -93,7 +93,7 @@ Lemma client_or_member : forall r v e t w,
   exists s, writes_site v e w s /\ fst t = save (fst r) s /\
     (exists b E waiting ctx st, A.active (fst v) = (b,AtText E waiting ctx st)).
 Proof.
-  intros * Step. unfold outside_cache,text_preserves,field_kept,writes_site.
+  intros * Step. unfold outside_cache,text_preserves,preserves_map,field_kept,writes_site.
   destruct (A.active (fst v)) as [b [s p|E waiting ctx st|s p]] eqn:Here.
   1,3: destruct b;(left;split;[intros;exact (conj I I)|];split;[intros;exact I|intros dst (pt & _ & Hit);try contradiction;
       do 2 eexists;reflexivity]).

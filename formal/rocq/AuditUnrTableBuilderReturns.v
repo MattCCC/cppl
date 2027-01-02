@@ -1,4 +1,4 @@
-From CppL Require NativeUnrTableBuilderReturns.
+From CppL Require NativeUnrTableBuilderReturns NativeUnrCheckCache.
 Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.builder_until_miss
   NativeUnrTableBuilderReturns.builder_until_dispatch
@@ -349,6 +349,10 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.put_before_terms
   NativeUnrTableBuilderReturns.table_after_initial_reads
   NativeUnrTableBuilderReturns.accepted_later
+  NativeUnrCheckCache.next_field_edit
+  NativeUnrCheckCache.field_count_edit
+  NativeUnrCheckCache.projected_keys
+  NativeUnrCheckCache.observed_field_edit
   NativeUnrTableBuilderReturns.table_after_insertion
   NativeUnrTableBuilderReturns.put_before_client
   NativeUnrTableBuilderReturns.active_put

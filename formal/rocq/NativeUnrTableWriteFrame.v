@@ -502,16 +502,19 @@ Proof.
   - left. exact (Rest b F_values_ T_values Other).
 Qed.
 
-Definition text_preserves a (v w : P.point) :=
+Definition preserves_map a f T (v w : P.point) :=
   match snd (A.active (fst v)),snd (A.active (fst w)) with
   | AtText _ _ _ _,AtClient _ back =>
-      keeps_values (client_memory (A.client_point (fst v))) (client_memory back) a
+      keeps_field (client_memory (A.client_point (fst v))) (client_memory back) a f T
   | _,_ => True
   end.
 
-Definition protected_suffix a x es :=
+Definition protected_map a f T x es :=
   forall pre y e w post, es = pre ++ e :: post -> runs x pre y ->
-    stepP y = Some (e,w) -> text_preserves a (snd y) (snd w).
+    stepP y = Some (e,w) -> preserves_map a f T (snd y) (snd w).
+
+Definition text_preserves a := preserves_map a F_values_ T_values.
+Definition protected_suffix a := protected_map a F_values_ T_values.
 
 Lemma include_return : forall z es x e y, body z es x ->
   segment_step x = Some (e,y) -> body z (es ++ [e]) y.

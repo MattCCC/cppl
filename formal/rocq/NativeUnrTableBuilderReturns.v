@@ -19431,6 +19431,9 @@ Theorem table_after_insertion :
    (forall a, declaration_path i init es z s a ->
      NativeUnrCheckCache.cache_query s cmd a ->
      NativeUnrCheckCache.replaced_cache i init es z s cmd a) ->
+   (forall a f, declaration_path i init es z s a -> other_table f ->
+     NativeUnrCheckCache.field_query s cmd a f ->
+     NativeUnrCheckCache.replaced_field i init es z s cmd a f) ->
    NativeUnrCheckInputs.accepted_put i init es z -> False) ->
   m7 sorted_table.
 Proof.
@@ -19442,6 +19445,9 @@ Proof.
   { intros a Path Hit.
     exact (NativeUnrCheckCache.observed_cache_edit i init es z s a Ready I Ow Fit
       Earlier Prior Run Path pi tau K cmd Past Hit Missing). }
+  { intros a f Path Other Hit.
+    exact (NativeUnrCheckCache.observed_field_edit i init es z s a f Ready I Ow Fit
+      Earlier Prior Path Other pi tau K cmd Past Hit Missing). }
   destruct Paid as [Accepted|(_ & _ & [(pre & y & post & Cut & _ & Tail & Accepted & _)|
     (_ & _ & _ & _ & pre & y & post & rho & owner & out & J & id & cb & addr & rest & Cut & _ & Tail & Accepted & _)])].
   - exact Accepted.
