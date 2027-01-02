@@ -15,7 +15,7 @@ From CppL Require NativeUnrHistory NativeCxxLogic NativeUnrInputBoxes NativeUnrP
   NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrPrimitiveEntry
   NativeUnrPrimitiveReferences NativeUnrPrimitiveAlgorithms NativeCxxHeap NativeCxxHeapLogic
   NativeUnrSpecialStores NativeUnrCallCoverage NativeUnrIntegratedOrder NativeUnrBufferReply
-  NativeUnrFrameRepresentation.
+  NativeUnrFrameRepresentation NativeUnrFrameHistory.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -325,7 +325,8 @@ Definition finished prior f i sigma pi es u :=
   let E := allocator (environment i) in let rho := fixed_by E pi in
   let j := named i rho in let F := environment j in
   let b := launch i sigma rho in
-  checked_growth u /\ memory_at u /\ frame_layout u /\ storage prior i sigma pi es u /\
+  checked_growth u /\ memory_at u /\ frame_layout u /\
+  NativeUnrFrameHistory.accounted prior i sigma es u /\ storage prior i sigma pi es u /\
   NativeUnrRetirement.ended es u /\
   NativeUnrMemberOrders.arguments_at prior i sigma pi es u /\
   NativeUnrRelocationOrder.ordered prior i sigma pi es u /\
@@ -344,6 +345,7 @@ Definition finished prior f i sigma pi es u :=
     (forall n, next (store_at (prepare prior i)) <= n < next t -> rho n = pi n) /\
     (exists fs picks own h, trace = fs ++ [last_action r] /\
       NativeUnrTarget.path H b fs (Within point (leaving E picks own h r)) /\
+      NativeUnrFrameHistory.accounted prior i sigma fs (Within point (leaving E picks own h r)) /\
       numbered h /\ t = client h /\ NativeCxxLogic.below (next t) (memory t) /\
       (forall a cl, In (a,cl) (memory t) -> own a = false) /\
       NativeUnrInputBoxes.inputs j h /\ retained_on j t h /\
@@ -374,6 +376,7 @@ Proof.
     destruct c; try exact I. exact (frame_length prior _ _ _ _ _ _ _ _ _ _ _ Begin Prefix). }
   split; [exact (memory_prefix prior _ _ _ _ Begin Prefix)|].
   split; [exact (frame_images prior _ _ _ _ _ _ Begin Prefix)|].
+  split; [exact (NativeUnrFrameHistory.prefix prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact (allocation prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrRetirement.prefix prior _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrMemberOrders.both_orders prior _ _ _ _ _ _ Begin Prefix)|].
@@ -409,6 +412,7 @@ Proof.
     destruct (All _ _ W) as (_ & d & [Platform _] & _).
     assert (Eq : P = E) by (destruct i; exact Platform). subst P.
     exists fs,picks,own,h. split; [exact Length|]. split; [exact Last|].
+    split; [exact (NativeUnrFrameHistory.prefix prior _ _ _ _ _ _ Start Last)|].
     split; [exact Names|]. split; [exact Store|]. split; [exact Low|].
     split; [exact Free|]. split; [exact Inputs|].
     split; [exact (retained_context _ _ t r h New Names Low)|].
