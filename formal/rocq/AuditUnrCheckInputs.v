@@ -224,9 +224,17 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.moved_source
   NativeUnrCheckSlots.begin_retained
   NativeUnrCheckSlots.release_step
+  NativeUnrCheckSlots.last_source
   NativeUnrCheckSlots.prior_release
   NativeUnrCheckSlots.last_in_run
   NativeUnrCheckSlots.release_charge
+  NativeUnrCheckSlots.return_mark
+  NativeUnrCheckSlots.release_mark
+  NativeUnrCheckSlots.prior_return
+  NativeUnrCheckSlots.vacated_header
+  NativeUnrCheckSlots.moved_origin
+  NativeUnrCheckSlots.local_origin
+  NativeUnrCheckSlots.source_of_release
   NativeUnrCheckSlots.actual_release
   NativeUnrCheckSlots.initial_terms_at
   NativeUnrCheckSlots.saved_without_rows

@@ -603,41 +603,63 @@ Definition release_history i init es z tree :=
     runs (initial i init) pre (r,v) /\ stepP (r,v) = Some (e,(t,w)) /\
     runs (t,w) post z /\ released_by r v e t tree /\ retained_until tree (t,w) post.
 
+Lemma last_source : forall i init es z (holds : point -> Prop) (source : point -> event -> point -> Prop),
+  runs (initial i init) es z -> ~ holds (initial i init) -> holds z ->
+  (forall pre x e y post, es = pre ++ e :: post -> runs (initial i init) pre x ->
+    stepP x = Some (e,y) -> runs y post z -> holds y -> holds x \/ source x e y) ->
+  exists pre x e y post, es = pre ++ e :: post /\ runs (initial i init) pre x /\
+    stepP x = Some (e,y) /\ runs y post z /\ source x e y /\
+    forall front q tail, post = front ++ tail -> runs y front q -> holds q.
+Proof.
+  intros * Run First Last Back.
+  assert (Go : forall x fs, runs x fs z -> forall pre,
+      runs (initial i init) pre x -> es = pre ++ fs ->
+      (forall front q tail, fs = front ++ tail -> runs x front q -> holds q) \/
+      exists prefix u event0 v suffix, es = prefix ++ event0 :: suffix /\
+        runs (initial i init) prefix u /\ stepP u = Some (event0,v) /\
+        runs v suffix z /\ source u event0 v /\
+        forall front q tail, suffix = front ++ tail -> runs v front q -> holds q).
+  { clear Run. intros * Path. induction Path as [x|x e y fs z0 One Rest IH];
+      intros pre Before Split.
+    - left. intros [|j front] q tail Cut Steps;[|discriminate].
+      inversion Steps;subst. exact Last.
+    - destruct (IH Last Back _ (one_more _ _ _ _ _ Before One) ltac:(now rewrite <-app_assoc))
+        as [Hold|Done];[|now right].
+      pose proof (Hold [] y fs eq_refl (Stay _ _ _ _)) as Now.
+      destruct (Back _ _ _ _ _ Split Before One Rest Now) as [Old|Source].
+      + left. intros [|j front] q tail Cut Steps.
+        * inversion Steps;subst. exact Old.
+        * injection Cut as <- Cut. inversion Steps as [|? ? mid ? ? Step Rest'];subst.
+          rewrite One in Step. injection Step as <-. exact (Hold front q tail eq_refl Rest').
+      + right. exists pre,x,e,y,fs. exact (conj Split (conj Before
+          (conj One (conj Rest (conj Source Hold))))). }
+  destruct (Go _ _ Run [] (Stay _ _ _ _) eq_refl) as [Bad|Done];[|exact Done].
+  exact (False_rect _ (First (Bad [] (initial i init) es eq_refl (Stay _ _ _ _)))).
+Qed.
+
+
 Theorem prior_release : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall es z tree, List.length es <= n -> runs (initial i init) es z ->
   outgoing (fst (fst z)) = Some tree -> release_history i init es z tree.
 Proof.
   intros * Ready Ow Fit Earlier Prior es z tree Len Run Out.
-  assert (Go : forall x fs y, runs x fs y -> forall pre,
-      runs (initial i init) pre x -> List.length pre + List.length fs <= n ->
-      outgoing (fst (fst y)) = Some tree ->
-      retained_until tree x fs \/ release_history i init (pre ++ fs) y tree).
-  { intros * Path. induction Path as [x|[r v] e [t w] fs y One Rest IH];
-      intros pre Before Size Last.
-    - left. intros [|j front] q tail Split Steps;[|discriminate].
-      inversion Steps;subst. exact Last.
-    - cbn [List.length] in Size.
-      destruct (IH _ (one_more _ _ _ _ _ Before One) ltac:(rewrite length_app;cbn [List.length];lia) Last)
-        as [Hold|Done].
-      2: { right. rewrite <- app_assoc in Done. exact Done. }
-      assert (Previous : receivers_before i init (List.length pre)).
-      { intros earlier' Lt. exact (Prior earlier' ltac:(lia)). }
-      destruct (secured_before (storage_at_launch launched_cache) i init Ready Ow Fit pre r v Previous
-        (prior_dispatch _ _ _ (List.length pre) Earlier ltac:(lia)) Before) as [Owner _].
-      pose proof (Hold [] (t,w) fs eq_refl (Stay _ _ _ _)) as Now.
-      destruct (release_step _ _ _ _ _ _ Owner One Now) as [Old|Source].
-      + left. intros [|j front] q tail Split Steps.
-        * inversion Steps;subst. exact Old.
-        * injection Split as <- Split. inversion Steps as [|? ? mid ? ? Step Rest'];subst.
-          rewrite One in Step. injection Step as <-. exact (Hold front q tail eq_refl Rest').
-      + right. exists pre,r,v,e,t,w,fs. exact (conj eq_refl (conj Before
-          (conj One (conj Rest (conj Source Hold))))). }
-  destruct (Go _ _ _ Run [] (Stay _ _ _ _) Len Out) as [Bad|Done];[|exact Done].
-  specialize (Bad [] (initial i init) es eq_refl (Stay _ _ _ _)). discriminate.
+  enough (Back : forall pre x e y post, es = pre ++ e :: post -> runs (initial i init) pre x ->
+      stepP x = Some (e,y) -> runs y post z -> outgoing (fst (fst y)) = Some tree ->
+      outgoing (fst (fst x)) = Some tree \/ released_by (fst x) (snd x) e (fst y) tree).
+  { destruct (last_source i init es z (fun x => outgoing (fst (fst x)) = Some tree)
+      (fun x e y => released_by (fst x) (snd x) e (fst y) tree) Run ltac:(discriminate) Out Back)
+      as (pre & [r v] & e & [t w] & post & Cut & Before & One & Rest & Source & Hold).
+    exists pre,r,v,e,t,w,post. exact (conj Cut (conj Before (conj One (conj Rest (conj Source Hold))))). }
+  intros pre [r v] e [t w] post Cut Before One Rest Now.
+  assert (Size : List.length pre <= n) by (rewrite Cut,length_app in Len;lia).
+  assert (Previous : receivers_before i init (List.length pre)).
+  { intros earlier' Lt. exact (Prior earlier' ltac:(lia)). }
+  destruct (secured_before (storage_at_launch launched_cache) i init Ready Ow Fit pre r v Previous
+    (prior_dispatch _ _ _ (List.length pre) Earlier Size) Before) as [Owner _].
+  exact (release_step _ _ _ _ _ _ Owner One Now).
 Qed.
 
-From CppL Require NativeUnrTableCopiedRows.
 
 Lemma last_in_run : forall x es z, runs x es z ->
   (x = z /\ es = []) \/ exists fs y e, es = fs ++ [e] /\ runs x fs y /\ stepP y = Some (e,z).
@@ -696,12 +718,155 @@ Proof.
     (conj Installed (conj Rows Nonempty)))))))))))))))).
 Qed.
 
-Definition physical_release i init es z tree :=
+From CppL Require NativeUnrTableClientPath.
+
+Definition returned_from v e l :=
+  e = Action Control /\ exists site client,
+    snd (A.active (fst (v : P.point))) = AtClient site client /\
+    NativeUnrTableClientPath.giving client = Some l.
+
+Lemma return_mark : forall mark v e l,
+  next_return mark v e = Some l -> mark = Some l \/ returned_from v e l.
+Proof.
+  intros * Step. unfold next_return in Step.
+  destruct (snd (A.active (fst v))) as [| |site client] eqn:Here;try discriminate.
+  destruct e as [op| |a| | | | | |];try discriminate.
+  - destruct op;try discriminate.
+    + destruct (snd (snd client)) as [cmd K own h| | |];try discriminate.
+      destruct cmd;try discriminate. destruct mark;try discriminate.
+      destruct (same_place _ _);[now left|discriminate].
+    + destruct (NativeUnrTableClientPath.giving client) as [p|] eqn:Given.
+      * injection Step as ->. right. split;[reflexivity|]. exists site,client. now split.
+      * destruct (snd (snd client)) as [cmd K own h| | |];try discriminate.
+        destruct cmd;try discriminate. now left.
+  - destruct mark;try discriminate. destruct (Nat.eqb _ _);[discriminate|now left].
+Qed.
+
+Lemma release_mark : forall r v e t w l,
+  stepP (r,v) = Some (e,(t,w)) -> snd (snd t) = Some l ->
+  snd (snd r) = Some l \/ returned_from v e l.
+Proof.
+  intros * Step Mark. unfold stepP in Step.
+  destruct (select _ _) as [a|] eqn:Chosen;[|discriminate].
+  destruct (P.stepP _) as [[ev b]|];[|discriminate].
+  destruct (prepare _ _) as [heap0|];[|discriminate].
+  injection Step as <- <- <-.
+  destruct (return_mark (snd (snd r)) a ev l Mark) as [Old|[Control (site & client & At & Given)]];[now left|right].
+  split;[exact Control|]. unfold select in Chosen.
+  destruct (calling v) as [p|] eqn:Call.
+  - destruct (locate _ _) as [s|];[|discriminate]. injection Chosen as <-.
+    injection At as -> ->. destruct (called _ _ Call) as (flag & old & c & rs & u & -> & _).
+    exists old,client. now split.
+  - injection Chosen as <-. exists site,client. now split.
+Qed.
+
+Definition named_return i init pre z l :=
+  exists prefix r v t w post, pre = prefix ++ Action Control :: post /\
+    runs (initial i init) prefix (r,v) /\ stepP (r,v) = Some (Action Control,(t,w)) /\
+    runs (t,w) post z /\ returned_from v (Action Control) l /\
+    forall front q tail, post = front ++ tail -> runs (t,w) front q -> snd (snd (fst q)) = Some l.
+
+Lemma prior_return : forall i init pre z l,
+  runs (initial i init) pre z -> snd (snd (fst z)) = Some l -> named_return i init pre z l.
+Proof.
+  intros * Run Mark.
+  destruct (last_source i init pre z (fun x => snd (snd (fst x)) = Some l)
+    (fun x e _ => returned_from (snd x) e l) Run ltac:(discriminate) Mark
+    ltac:(intros prior [r v] e [t w] fs _ _ Step _ Held;exact (release_mark _ _ _ _ _ _ Step Held)))
+    as (prefix & [r v] & e & [t w] & post & Cut & Beg & Step & End & Source & Hold).
+  pose proof (proj1 Source) as ->. exists prefix,r,v,t,w,post.
+  exact (conj Cut (conj Beg (conj Step (conj End (conj Source Hold))))).
+Qed.
+
+Lemma vacated_header : forall R p tree, released R p tree ->
+  addresses (vacate R (NativeCxxValue.member p F_terms)) (NativeCxxValue.member p F_terms) = None.
+Proof.
+  intros * (q & tag & Addr & Stored).
+  unfold vacate. rewrite Addr,(read_table_exact _ _ _ _ Stored).
+  unfold addresses. cbn [headers].
+  destruct (find _ _) as [[l slot]|] eqn:Found;[|reflexivity].
+  apply find_some in Found as [Member Same]. apply filter_In in Member as [_ Keep].
+  cbn [fst] in Same,Keep. rewrite Same in Keep. discriminate.
+Qed.
+
+Lemma moved_origin : forall val R p l q,
+  addresses R (NativeCxxValue.member l F_terms) = Some q ->
+  addresses (moved R p val) (NativeCxxValue.member l F_terms) = None ->
+  exists depth, path_get (List.repeat PSome depth) val = Some VMoved /\
+    root p = root l /\ NativeCxxValue.path l = NativeCxxValue.path p ++ List.repeat PSome depth.
+Proof.
+  fix IH 1. intros val R p l q Before Gone. destruct val;try solve [change (addresses R (NativeCxxValue.member l F_terms) = None) in Gone;congruence].
+  - destruct o as [body|];[|change (addresses R (NativeCxxValue.member l F_terms) = None) in Gone;congruence].
+    destruct (IH body R (extend 0 p PSome) l q Before Gone) as (n & Get & Root & Path).
+    exists (S n). split;[exact Get|]. split;[exact Root|].
+    cbn [extend NativeCxxValue.path] in Path. now rewrite <- app_assoc in Path.
+  - destruct good;[|change (addresses R (NativeCxxValue.member l F_terms) = None) in Gone;congruence].
+    destruct (IH val R (extend 0 p PSome) l q Before Gone) as (n & Get & Root & Path).
+    exists (S n). split;[exact Get|]. split;[exact Root|].
+    cbn [extend NativeCxxValue.path] in Path. now rewrite <- app_assoc in Path.
+  - cbn [moved] in Gone.
+    destruct (same_place (NativeCxxValue.member l F_terms) (NativeCxxValue.member p F_terms)) eqn:Same.
+    + pose proof (NativeUnrTableDonors.place_paths _ _ Same) as Both.
+      cbn [NativeCxxValue.member NativeCxxValue.path] in Both. apply app_inj_tail in Both as [Equal _].
+      exists 0. split;[reflexivity|]. split;[exact (eq_sym (same_root _ _ Same))|now rewrite app_nil_r].
+    + rewrite (vacate_spares _ _ _ Same),Before in Gone. discriminate.
+Qed.
+
+Definition accountable_local i init pre (r : NativeUnrTableRouting.store) (v : P.point) e
+    (t : NativeUnrTableRouting.store) tree :=
+  exists l, released (fst r) l tree /\
+    Forall (fun st => st = PSome) (NativeCxxValue.path l) /\
+    ((exists site back, snd (snd r) = Some l /\ snd (A.active (fst v)) = AtClient site back /\
+       e = EndCell (root l) /\ fst t = end_cell (moved (fst r) l VMoved) (root l) /\
+       named_return i init pre (r,v) l)
+     \/ (exists b site back p val depth, A.active (fst v) = (b,AtClient site back) /\
+       e = ChangeCell false p val /\ fst t = moved (fst r) p val /\
+       (forall D, moved D p val = vacate D (NativeCxxValue.member l F_terms)) /\
+       path_get (List.repeat PSome depth) val = Some VMoved /\
+       root p = root l /\ NativeCxxValue.path l = NativeCxxValue.path p ++ List.repeat PSome depth /\
+       Forall (fun st => st=PSome) (NativeCxxValue.path p) /\
+       addresses (fst t) (NativeCxxValue.member l F_terms) = None)).
+
+Lemma local_origin : forall i init pre r v e t tree,
+  runs (initial i init) pre (r,v) -> released_local r v e t tree ->
+  accountable_local i init pre r v e t tree.
+Proof.
+  intros * Run (l & Given & Local). pose proof Given as (q & tag & Addr & Stored).
+  pose proof (NativeUnrTableDonors.header_path _ _ _ (NativeUnrTableDonors.run_shape _ _ _ _ _ Run) Addr) as Auto.
+  exists l. split;[exact Given|]. split;[exact Auto|].
+  destruct Local as [(site & back & Mark & Active & -> & End)|(b & site & back & p & val & Active & -> & Effect & Transfer)].
+  - left. exists site,back. exact (conj Mark (conj Active (conj eq_refl (conj End (prior_return _ _ _ _ _ Run Mark))))).
+  - right.
+    assert (Gone : addresses (moved (fst r) p val) (NativeCxxValue.member l F_terms) = None)
+      by (rewrite Transfer;exact (vacated_header _ _ _ Given)).
+    destruct (moved_origin _ _ _ _ _ Addr Gone) as (depth & Get & Root & Path).
+    rewrite Path,Forall_app in Auto. exists b,site,back,p,val,depth.
+    refine (conj Active (conj eq_refl (conj Effect (conj Transfer (conj Get
+      (conj Root (conj Path (conj (proj1 Auto) _)))))))). now rewrite Effect.
+Qed.
+
+Definition release_with i init es z tree
+    (local_event : list event -> NativeUnrTableRouting.store -> P.point ->
+      event -> NativeUnrTableRouting.store -> Prop) :=
   exists pre r v e t w post, es = pre ++ e :: post /\
     runs (initial i init) pre (r,v) /\ stepP (r,v) = Some (e,(t,w)) /\
     runs (t,w) post z /\ retained_until tree (t,w) post /\
     ((exists E mem l x ds, charged_release i init pre r v e t tree E mem l x ds) \/
-      released_local r v e t tree).
+      local_event pre r v e t).
+
+Definition physical_release i init es z tree :=
+  release_with i init es z tree (fun _ r v e t => released_local r v e t tree).
+
+Definition release_origin i init es z tree :=
+  release_with i init es z tree (fun pre r v e t => accountable_local i init pre r v e t tree).
+
+Lemma source_of_release : forall i init es z tree, physical_release i init es z tree ->
+  release_origin i init es z tree.
+Proof.
+  intros * (pre & r & v & e & t & w & post & Cut & Prefix & Step & End & Held & Source).
+  exists pre,r,v,e,t,w,post. refine (conj Cut (conj Prefix (conj Step (conj End (conj Held _))))).
+  destruct Source as [Charge|Local];[now left|right;exact (local_origin _ _ _ _ _ _ _ _ Prefix Local)].
+Qed.
 
 Lemma actual_release : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
