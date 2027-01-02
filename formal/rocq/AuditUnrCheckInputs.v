@@ -335,8 +335,11 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.queried_absence
   NativeUnrCheckInputs.resolve_at_load
   NativeUnrCheckInputs.charge_terminal
+  NativeUnrCheckInputs.indexed_put_at
   NativeUnrCheckInputs.indexed_put
+  NativeUnrCheckInputs.put_at_operand
   NativeUnrCheckInputs.active_put
+  NativeUnrCheckInputs.settled_operand
   NativeUnrCheckInputs.accepted_builder_put
   NativeUnrCheckInputs.settled_put
   NativeUnrCheckInputs.request_settled
