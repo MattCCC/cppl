@@ -140,7 +140,7 @@ Lemma range_in_run : forall i init es z,
   src own h = State M c -> map_at T rows g (State M c) p -> outside_vector p ->
   (exists next, k (RVal (VIter (stamped g p) 0)) = Invoke 134 [RLoc p] next /\
      next (RVal (VIter (stamped g p) (List.length rows))) = done) ->
-  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  read_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   exists pre y suffix live site,
     let last := at_host i tau own live done K in
     List.length prefix <= List.length pre /\
@@ -172,7 +172,7 @@ Proof.
   - assert (Eq : x = z) by now inversion Rest. subst z.
     assert (Link : Some dest = Some next) by exact (eq_trans (eq_sym End) Call).
     unfold dest,next in Link. injection Link as E1 E2 E3 E4 E5. subst rho cmd J held mem.
-    left. refine (same_reader i init prefix u v tau own h K 133 [RLoc p] k site fs out next
+    left. split;[|reflexivity]. refine (same_reader i init prefix u v tau own h K 133 [RLoc p] k site fs out next
       x [] x false out (turn (actual i)) tau own saved (Invoke 134 [RLoc p] cb) K
       (List.length es) Lt Beg Here Found Text Done Returned Saved Head Rest _ _ Returned eq_refl _).
     + intros [|] * Parts;discriminate.
@@ -217,7 +217,14 @@ Proof.
             then Some (at_host i tau own live done K) else None) = Some dest) in End.
           destruct (at_table _);[symmetry;exact End|discriminate]. }
         unfold dest in Hit. injection Hit as Rho Op Stack Held Mem. subst rho cmd J held mem.
-        left. refine (same_reader i init (prefix ++ fs) data state tau own saved K 134 [RLoc p] cb
+        left. split.
+        2: { unfold reads_again in Test. destruct done;try reflexivity.
+             unfold mutates.
+             repeat match goal with |- context [match ?j with _ => _ end] => destruct j;try reflexivity end.
+             all: match goal with |- true = false =>
+               match type of Test with context [Invoke _ ?args _] =>
+                 destruct args as [|[| |] [|v' tl]];discriminate Test end end. }
+        refine (same_reader i init (prefix ++ fs) data state tau own saved K 134 [RLoc p] cb
           s0 gs ret _ y [] y false ret (turn (actual i)) tau own live done K
           (List.length es) Short Start Call Place Body Done0 After Save0 Begin More _ _ After eq_refl _).
         -- intros [|] * Parts';discriminate.
@@ -246,7 +253,7 @@ Lemma empty_range_in_run : forall i init es z,
   src own h = State M c -> fetch M p = Some (map_value T []) -> outside_vector p ->
   (forall g, let val := RVal (VIter (stamped g p) 0) in
      exists next, k val = Invoke 134 [RLoc p] next /\ next val = done) ->
-  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  read_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   exists pre y suffix live,
     let last := at_host i tau own live done K in
     List.length prefix <= List.length pre /\
@@ -371,7 +378,7 @@ Lemma impossible_at_call : forall i init es z a,
   client_at i first entry ->
   calling (snd z) = Some dest ->
   (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) ->
-  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  read_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   pending_query i init es z /\ (reads_from i init a (List.length prefix) ->
     reads_from i init a (List.length es)) \/ constraint_at i init es z a (List.length prefix) own k K L n.
 Proof.
@@ -451,7 +458,7 @@ Proof.
        - destruct (reads_from_launch _ _ _ Ready Ow Fit Earlier Prior _ _ _ Before Short AtBegin)
            as [Write|[[_ Empty] _]];[exact Write|]. change (detached (fst u0) = Leaf) in Empty. congruence.
        - change (detached (fst u0) <> Leaf). congruence. }
-  left.
+  left. split;[|reflexivity].
   assert (History : indexed_history i init (List.length es) (fst (fst z)) (src own final) l T_terms []).
   { unfold l. rewrite Addr.
     refine (kept_expression_at _ _ _ Ready Ow Fit Earlier (prefix ++ out) u0 s tau own live resume (Caller k::K)
@@ -473,7 +480,7 @@ Theorem impossible_with_reads : forall i init es z a,
   client_at i first entry ->
   z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> at_table dest = true ->
   (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) ->
-  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  read_origin i init (List.length es) (fst r) cmd (src held mem) \/
   pending_query i init es z /\ (reads_from i init a (List.length prefix) ->
     reads_from i init a (List.length es)) \/ constraint_at i init es z a (List.length prefix) own k K L n.
 Proof.
@@ -502,5 +509,5 @@ Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg At Tail View End Table Model.
   destruct (impossible_with_reads _ _ _ _ _ Ready Ow Fit Earlier Prior
     prefix x post arm site tau own h K k L n r b st u rho cmd J held mem Cut Beg At Tail View End Table Model)
-    as [Done|[[[Wait _] _]|Back]];[now left|right;now left|right;now right].
+    as [[Done _]|[[[Wait _] _]|Back]];[now left|right;now left|right;now right].
 Qed.

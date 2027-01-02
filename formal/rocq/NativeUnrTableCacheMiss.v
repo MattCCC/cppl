@@ -858,6 +858,9 @@ Proof.
     destruct (NativeCxxValue.path p);discriminate Bad.
 Qed.
 
+Definition read_origin i init n R cmd s :=
+  row_origin i init n R cmd s /\ mutates cmd = false.
+
 Theorem empty_lookup_with : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -871,7 +874,7 @@ Theorem empty_lookup_with : forall i init es z a,
   NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
   size <= List.length prefix -> prepared_lookup_for a key L k w sign t (actual i) K ret P M r St accept term ty ->
   forall carry : lookup_invariant, (forall later, only_reads i init prefix later -> carry later K L (w,sign,t)) ->
-  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  read_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
     miss_under carry i init es z a own ret P M size ty r St accept.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End At Empty Valid Key Bound Prepared carry Keep.
@@ -917,7 +920,7 @@ Proof.
     assert (EqCall : Some dest = Some last) by (rewrite <- End,<- Same;exact Call).
     subst z. unfold dest,last in EqCall.
     injection EqCall as E1 E2 E3 E4 E5. subst rho cmd J held mem.
-    left. exact (current_end _ _ _ Ready Ow Fit Earlier prefix u v tau own h K a key k site fs out picks
+    left. split;[|reflexivity]. exact (current_end _ _ _ Ready Ow Fit Earlier prefix u v tau own h K a key k site fs out picks
       saved next (data,(A.outside false out (at_host i picks own saved next K),0)) events pt live resume d L g _ Lt Beg Here Found Text Done eq_refl Saved Head Skip
       ltac:(rewrite Whole,!length_app;lia) Seen Early Walk Passive Store Obj).
   - right. refine (after_end_with i init es z a Ready Ow Fit Earlier Prior (prefix ++ fs ++ events) after (A.outside false out last,0)
@@ -948,10 +951,10 @@ Theorem empty_lookup_for : forall i init es z a,
     miss_at_for i init es z a own ret P M size ty r St (List.length prefix) accept.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End At Empty Valid Key Bound Prepared.
-  refine (empty_lookup_with i init es z a Ready Ow Fit Earlier Prior prefix entry e rest tau own h K k key
+  destruct (empty_lookup_with i init es z a Ready Ow Fit Earlier Prior prefix entry e rest tau own h K k key
     w sign t L rho held mem cmd J ret P M size r St accept term ty Cut Beg Tail Here End At Empty Valid Key
-    Bound Prepared _ _).
-  intros later Flow. exact (reads_preserved _ _ _ _ Flow a).
+    Bound Prepared (fun pre _ _ _ => reads_from i init a (List.length prefix) -> reads_from i init a (List.length pre))
+    (fun later Flow => reads_preserved _ _ _ _ Flow a)) as [[Done _]|Miss];[now left|now right].
 Qed.
 
 Theorem empty_lookup_in_run : forall i init es z a,

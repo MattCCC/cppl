@@ -221,7 +221,9 @@ Lemma literal_in_run : forall prefix_rows i init es z a,
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   literal_request prefix_rows i init es z a ->
-  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/ after_literal prefix_rows i init es z a.
+  (row_origin i init (List.length es) (fst (fst z)) op (src held mem) /\
+   exists tau own h K builder key d k, calling (snd z) =
+     Some (at_host i tau own h (save_call builder key (S d) k) K)) \/ after_literal prefix_rows i init es z a.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End
     (prefix & entry & suffix & tau & own & h & K & key & d & k & Cut & Beg & Tail & Call & Birth & Frame & Saving).
@@ -240,7 +242,8 @@ Proof.
     + exfalso. exact (Debt Empty).
   - specialize (Saving (or_introl Known)). destruct suffix as [|e rest].
     + assert (Same : entry = z) by (inversion Tail;reflexivity). subst entry.
-      rewrite End in Call. injection Call as -> -> -> -> ->. left. right. right. left. exact Saving.
+      left. split;[|exists tau,own,h,K,a,key,d,k;exact Call].
+      rewrite End in Call. injection Call as -> -> -> -> ->. right. right. left. exact Saving.
     + destruct (member_until _ _ _ _ _ _ Tail Call End) as
         (s & fs & y & post & site & back & num & Found & Parts & Head & Rest & Text & Back & Save & Ended & _).
       right. exists prefix,entry,(e::rest),tau,own,h,K,key,d,k.

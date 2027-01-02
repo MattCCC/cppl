@@ -493,7 +493,7 @@ Proof.
   destruct (range_in_run i init es z Ready Ow Fit Earlier Prior prefix entry e rest tau own h K p k
     M c T _ g read rho held mem cmd J Cut Beg Tail Here End Source Map Outside
     ltac:(eexists;split;reflexivity))
-    as [Done|(pre & [r state] & suffix & saved & site & _ & Flow & Length & Start & Path & Back & At & [Carried _] & Hdr & Mem & Test)].
+    as [[Done _]|(pre & [r state] & suffix & saved & site & _ & Flow & Length & Start & Path & Back & At & [Carried _] & Hdr & Mem & Test)].
   { now left. }
   cbn [snd] in Back. subst state.
   destruct suffix as [|j post].
@@ -895,7 +895,7 @@ Proof.
             NativeUnrSource.turns_over 123 125 0 first last (finish_body j q) (finish_ret j q)))
           L c T_terms [] 0 (finish_ret j q CNext) rho held mem cmd J
           Len Start Remaining eq_refl End View Map I ltac:(eexists;split;reflexivity))
-          as [Done|(before & u & suffix & saved & out & _ & Flow & Split & Before & Keep & Here & Live &
+          as [[Done _]|(before & u & suffix & saved & out & _ & Flow & Split & Before & Keep & Here & Live &
             Transfer & Headers & Blocks & _)].
         + now left.
         + right. exists before,u,suffix,out,saved.

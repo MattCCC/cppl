@@ -241,7 +241,7 @@ Definition check_invocations_with_result (concrete : bool) i init es z cert :=
   every constraint_fits act -> fits_size (List.length act) ->
   nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
   checker_return_with_result concrete i tau own x post z k K M n a ps pl act L sys act cert \/
-  row_origin i init (List.length es) (fst r') cmd (src held mem).
+  NativeUnrTableSumCalls.checker_request concrete i init (List.length es) (fst r') cmd (src held mem).
 Definition check_invocations := check_invocations_with_result false.
 
 Definition descents_with_result (concrete : bool) i init es z cert :=
@@ -260,7 +260,7 @@ Definition descents_with_result (concrete : bool) i init es z cert :=
   every constraint_fits act -> constraint_fits m ->
   nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
   checker_return_with_result concrete i tau own x post z k K M n a ps pl act L sys (act ++ [m]) cert \/
-  row_origin i init (List.length es) (fst r') cmd (src held mem).
+  NativeUnrTableSumCalls.checker_request concrete i init (List.length es) (fst r') cmd (src held mem).
 Definition descents := descents_with_result false.
 
 Theorem sum_invocations_with_result (concrete : bool) : forall i init es z,

@@ -58,7 +58,7 @@ Proof.
   destruct (lookup_position i init es z a Ready Ow Fit Earlier front x before start arm site replies
     tau own h K k key w sign t L r b st u rho cmd J held mem
     Start Here Time Walk Path Seen Empty Valid Key End Table Decl)
-    as [Done|(prefix & entry & e & suffix & Cut & Run & Tail & Call & _)];[now left|].
+    as [[Done _]|(prefix & entry & e & suffix & Cut & Run & Tail & Call & _)];[now left|].
   right. exists prefix,entry,(e::suffix),tau,own,h,K,k,key,w,sign,t,L.
   split;[rewrite Cut,length_app;cbn [List.length];lia|].
   exact (conj Cut (conj Run (conj Tail (conj Call (conj Seen (conj Empty (conj Valid Key))))))).

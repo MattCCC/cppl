@@ -417,7 +417,7 @@ Lemma follow_descent_with_result (concrete : bool) : forall i init es z pre post
   nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
   f < time -> passage (actual i) rs start (Running (descend_call a m child d k) K (State N time)) ->
   checker_return_with_result concrete i tau own x post z k K N f a ps pl act L sys (act ++ [m]) cert \/
-  row_origin i init (List.length es) (fst R) cmd (src held mem).
+  NativeUnrTableSumCalls.checker_request concrete i init (List.length es) (fst R) cmd (src held mem).
 Proof.
   intros * Branch Split Start Tail Last Here End Table Kept Below Chk Sys Shape System Limits Fits
     Sub Size Valid Good Count Depth Later Work.
@@ -490,7 +490,7 @@ Lemma one_case_with_result (concrete : bool) : forall i init es z pre post x tau
   nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
   passage (actual i) [] start (Running (case_invoke a q n cases rows later k) K (State N f)) ->
   checker_return_with_result concrete i tau own x post z k K N f a ps pl act L sys (act ++ [m]) cert \/
-  row_origin i init (List.length es) (fst R) cmd (src held mem).
+  NativeUnrTableSumCalls.checker_request concrete i init (List.length es) (fst R) cmd (src held mem).
 Proof.
   intros * Branch Split Start Tail Last Here End Table Ext Below An Obj Sys Shape System Limits Fits
     Cert Size At Entry Row Valid Count Depth Begin.

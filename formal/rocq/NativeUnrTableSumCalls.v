@@ -318,6 +318,15 @@ Qed.
 Local Abbreviation past_to i init pi d :=
   (reaches drawing reply event count (stepping i) pi (begun i init) d).
 
+Definition sum_receiver s cmd :=
+  exists a rs, observed_receiver s cmd = Some (at_cell a) \/ adjusting s cmd (at_cell a) T_terms rs.
+
+Definition sum_request i init n R cmd s :=
+  row_origin i init n R cmd s /\ sum_receiver s cmd.
+
+Definition checker_request (concrete : bool) :=
+  if concrete then sum_request else row_origin.
+
 Lemma attached_later : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall pre x post z returned p a b site u tau own h cmd K pi s rs,
@@ -329,7 +338,7 @@ Lemma attached_later : forall i init n,
   indexed_history i init n (fst (fst x)) s (at_cell a) T_terms rs ->
   fetch (memory (src own h)) (at_cell a) = Some (map_value T_terms rs) ->
   (observed_receiver (src own h) cmd = Some (at_cell a) \/ adjusting (src own h) cmd (at_cell a) T_terms rs) ->
-  row_origin i init n (fst (fst z)) cmd (src own h).
+  sum_request i init n (fst (fst z)) cmd (src own h).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Start Tail Len At Steps End Old Past History Fetch Use.
   pose proof NativeUnrTableCacheTag.launched_cache as Empty.
@@ -341,6 +350,7 @@ Proof.
     _ _ _ _ _ Len Start Frame Address Table) as (Link & Last & _).
   destruct (fetched_rows (src own h) (at_cell a) (i_order T_terms) (i_key T_terms) (i_value T_terms) rs Fetch)
     as (g & Map). rewrite <- Rows in Map.
+  split;[|now exists a,rs].
   left;left. destruct Use as [Read|Add].
   - assert (Size : read_size (fst (fst z)) (memory (src own h)) (next (src own h)) (at_cell a)).
     { exists T_terms,(rows t),g,slot,tag,t. exact (conj Link (conj Map (conj Last (NativeUnrTableInsert.rows_cells t)))). }
@@ -397,7 +407,7 @@ Context (i : invocation) (init : nat -> nat) (n a cq : nat)
 Local Abbreviation dest := (at_host i rho held mem cmd J).
 Local Abbreviation state_at_request := (src held mem).
 Local Abbreviation asked_at := (snd z = (A.Point (b,AtClient active dest) dest [] u,0)).
-Local Abbreviation result := (row_origin i init n (fst (fst z)) cmd state_at_request).
+Local Abbreviation result := (sum_request i init n (fst (fst z)) cmd state_at_request).
 Local Abbreviation past pi := (past_to i init pi (rho,Running cmd J state_at_request)).
 
 Definition next_receiver (full : hstore) p events :=
@@ -679,7 +689,7 @@ Context (i : invocation) (init : nat -> nat) (n a : nat)
 Local Abbreviation dest := (at_host i rho held mem cmd J).
 Local Abbreviation state_at_request := (src held mem).
 Local Abbreviation asked_at := (snd z = (A.Point (b,AtClient active dest) dest [] u,0)).
-Local Abbreviation result := (row_origin i init n (fst (fst z)) cmd state_at_request).
+Local Abbreviation result := (sum_request i init n (fst (fst z)) cmd state_at_request).
 Local Abbreviation past pi := (past_to i init pi (rho,Running cmd J state_at_request)).
 
 
@@ -745,6 +755,7 @@ Proof.
       + exact (eq_trans Fetch (eq_sym (map_fetch _ _ _ _ _ Map))). }
   pose proof (known_size Empty _ _ _ Ready Ow Fit Earlier Prior _ _ _ Known) as Size.
   pose proof (observed_link _ _ _ _ _ _ _ _ _ Ready Past Use Size) as BoundNow.
+  split;[|exists a,[];now left].
   left;left. destruct cmd;try discriminate Use. intros _ _ _ _. exact BoundNow.
 Qed.
 
@@ -823,7 +834,7 @@ Theorem contradiction_until_return : forall i init es z,
      (exists flag st, snd mid = (A.outside flag st final,0)) /\
      B.client_at i final (tau,NativeUnrTableSearch.ends k K (State M f) answer) /\
      contradiction_answer act ms answer) \/
-  row_origin i init (List.length es) (fst r') cmd (src held mem).
+  sum_request i init (List.length es) (fst r') cmd (src held mem).
 Proof.
   intros * Ready Ow Fit Earlier Prior.
   intros pre post r site tau own h pc q k K act ms r' b s u rho cmd J held mem
@@ -877,6 +888,7 @@ Proof.
     rewrite Empty in Read. injection Read as <-.
     pose proof (proj1 (client_gap _ _ _ Walk x false site z eq_refl Tail)) as First.
     replace (fst (fst z)) with (fst r') by now rewrite End.
+    split;[|now exists a,[]].
     exact (first_sum_table _ _ _ _ Ready Ow Fit Earlier pre post r site tau own h pc q k K
       m ms r' b s u rho cmd J held mem Split Start Tail End Table Sum First Fetch Use).
   - right. now rewrite End in Resolved.
@@ -922,7 +934,7 @@ Theorem farkas_until_return_with_result (concrete : bool) : forall i init es z,
      (exists flag st, snd mid = (A.outside flag st final,0)) /\
      B.client_at i final (tau,NativeUnrTableSearch.ends k K (State memory_after f) answer) /\
      n < f /\ (forall s v, answer = Normal v -> checker_response concrete s act (FarkasSum ms) v)) \/
-  row_origin i init (List.length es) (fst r') cmd (src held mem).
+  checker_request concrete i init (List.length es) (fst r') cmd (src held mem).
 Proof.
   intros * Ready Ow Fit Earlier Prior.
   intros pre post x tau own h k K M0 a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem
@@ -936,7 +948,7 @@ Proof.
   pose proof (farkas_from_sum_with_result concrete _ _ _ _ Ready Ow Fit Earlier pre post r site tau own h k K M0
     a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem Split Start Tail End Table
     Ext Below Obj Limits Fits Cert Size Valid Len Count Safe
-    (row_origin i init (List.length es) (fst r') cmd (src held mem))) as Branch.
+    (checker_request concrete i init (List.length es) (fst r') cmd (src held mem))) as Branch.
   lazymatch type of Branch with ?P -> _ => assert (Go : P) end.
   { intros events data rest p ret live F prior y A Parts Head Total Prefix Rest Clock Pc Sum.
     destruct Size as [Extent All].
@@ -944,7 +956,7 @@ Proof.
       (at_cell a) p ret F act ms r' b s u rho cmd J held mem Total Prefix Rest End Table
       Pc Sum Valid Len Extent All) as [Done|Answer].
     - now left.
-    - right;exact Answer. }
+    - right. destruct concrete;[exact Answer|exact (proj1 Answer)]. }
   exact (Branch Go).
 Qed.
 

@@ -371,6 +371,12 @@ Proof.
     (conj Later (conj (Nat.le_trans _ _ _ Short Bound) Good)))))))))).
 Qed.
 
+From CppL Require NativeUnrTableSumCalls.
+
+Definition resolved_request i init n R cmd s :=
+  Origin i init n R cmd s /\
+  (NativeUnrTableOrigin.mutates cmd = false \/ NativeUnrTableSumCalls.sum_receiver s cmd).
+
 Lemma advance_during : forall i init es R b site u tau cmd K own h,
   let p := at_host i tau own h cmd K in
   let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
@@ -386,7 +392,7 @@ Lemma advance_during : forall i init es R b site u tau cmd K own h,
   reached i init pi now -> B.observes i first now -> kept true i (snd now) ->
   system_inputs M (Invoke j args) \/ checker_inputs M (Invoke j args) ->
   forall target : Prop,
-  (Origin i init (List.length es) (fst R) cmd (src own h) -> target) ->
+  (resolved_request i init (List.length es) (fst R) cmd (src own h) -> target) ->
   (NativeUnrTableSorted.builder_at_request i init es z own h cmd ->
     Read.pending_during i init es z own h
       (fun size => size = List.length prefix /\
@@ -431,7 +437,7 @@ Proof.
       Context Limits Locals Typed Window Goal Valid Size Facts)
       as [Done|[BuilderAt Result]].
     2: destruct (Result PriorRows) as [Done|[Found|Active]].
-    3: exact (Known Found).
+    3: exact (Known (conj (proj1 Found) (or_introl (proj2 Found)))).
     3: refine (Continue BuilderAt (Read.pending_history _ _ _ _ _ _ _ _ _ _ (fun _ p => p) _ Active)).
     3: intros Done.
     all: destruct Done as (fs & mid & suffix & rho & out & d & result &
@@ -447,7 +453,7 @@ Proof.
       as [(fs & mid & suffix & out & d & result & Split & Body & Tail & At & View & Later & Answer & _)|KnownRow].
     + exact (Resume fs mid suffix picks out d result Split Body Tail At View Later (checked_value _ _ _ _ Answer)
         ltac:(intro Impossible; unfold Translate.system_variant in Impossible; discriminate Impossible)).
-    + exact (Known KnownRow).
+    + exact (Known (conj (proj1 KnownRow) (or_intror (proj2 KnownRow)))).
 Qed.
 
 Lemma advance_until_return : forall i init es R b site u tau cmd K own h,
@@ -474,7 +480,7 @@ Lemma advance_until_return : forall i init es R b site u tau cmd K own h,
 Proof.
   intros * Ready Ow Fit PastRows Demand PriorRows Call. intros * Cut Start Rest Past Seen Safe Inputs target Known Continue Back.
   refine (advance_during i init es R b site u tau cmd K own h Ready Ow Fit PastRows Demand PriorRows Call
-    prefix e post previous flag s pi picks held mem j args k J Cut Start Rest Past Seen Safe Inputs target Known _ Back).
+    prefix e post previous flag s pi picks held mem j args k J Cut Start Rest Past Seen Safe Inputs target (fun H => Known (proj1 H)) _ Back).
   intros BuilderAt Pending. refine (Continue BuilderAt _).
   exact (Read.pending_history _ _ _ _ _ _ _ (fun _ => True) _ _ (fun _ _ => I) (fun done => done) Pending).
 Qed.
@@ -577,7 +583,7 @@ Lemma request_during : forall i init es R b site u tau cmd K own h,
     (NativeUnrTablePickedHost.at_table p = true ->
      system_inputs M (Invoke j args) \/ checker_inputs M (Invoke j args) ->
      target) -> target) ->
-  (Origin i init (List.length es) (fst R) cmd (src own h) -> target) ->
+  (resolved_request i init (List.length es) (fst R) cmd (src own h) -> target) ->
   (NativeUnrTablePickedHost.at_table p = true ->
     NativeUnrTableSorted.builder_at_request i init es z own h cmd ->
     Read.pending_during i init es z own h
@@ -653,7 +659,7 @@ Lemma request_returning : forall i init es R b site u tau cmd K own h,
 Proof.
   intros * Ready Ow Fit Check Run PastRows Demand PriorRows Other Known Continue.
   refine (request_during i init es R b site u tau cmd K own h target Ready Ow Fit Check
-    Run PastRows Demand PriorRows Other Known _).
+    Run PastRows Demand PriorRows Other (fun H => Known (proj1 H)) _).
   intros Table BuilderAt Pending. refine (Continue Table BuilderAt _).
   exact (Read.pending_history _ _ _ _ _ _ _ (fun _ => True) _ _ (fun _ _ => I) (fun done => done) Pending).
 Qed.

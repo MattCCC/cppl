@@ -166,7 +166,7 @@ Lemma lookup_position : forall i init es z a,
   NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
   z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> at_table dest = true ->
   declaration_path i init es z (src held mem) a ->
-  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  read_origin i init (List.length es) (fst r) cmd (src held mem) \/
   exists prefix entry e suffix,
     es = prefix ++ e :: suffix /\ runs (initial i init) prefix entry /\
     runs entry (e::suffix) z /\ calling (snd entry) = Some call /\ List.length front <= List.length prefix /\
@@ -196,7 +196,7 @@ Proof.
   rewrite app_nil_r in Parts. subst post.
   pose proof (fresh_cache i init es z (src own h) a Ready Ow Fit Earlier front x before
     Split Start Skip Time Quiet Path ltac:(rewrite Memory;exact Empty)) as History.
-  rewrite End in History. left. left. right. exists a. split;[exact History|].
+  rewrite End in History. left. split;[|reflexivity]. left. right. exists a. split;[exact History|].
   right. left. exists key,w,sign,t,k. split;[reflexivity|]. split;[exact Valid|now rewrite Memory].
 Qed.
 From CppL Require Import NativeUnrTableInitialBuilder NativeUnrTableConstraintReturn
@@ -414,7 +414,7 @@ Lemma polynomial_at_lookup : forall i init es z a,
   size <= List.length prefix -> prepared_lookup a key L k w sign t (actual i) K ret P M r St ->
   reads_from i init a (List.length prefix) ->
   forall keep : list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop, keep K L ->
-  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  read_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
     exists ty, root ty <> a /\ miss_at i init es z a own ret P M size ty r St (List.length prefix) /\
     (returned_read i init es z a own (fun v => Leave (ret (CReturn v))) P M size rejected_system \/
       (expression_under i init es z a ty r St
@@ -550,7 +550,7 @@ Theorem constraint_loop : forall i init es z a,
   constraint_resume (actual i) a k F L ret (Automatic a::K) ((a,cl)::M) env places ->
   remaining_facts a M bound env places ->
   constraint_at i init es z a size own k F L n ->
-  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  read_origin i init (List.length es) (fst r) cmd (src held mem) \/
   (pending_query i init es z /\ older_dispatch i init es a \/ after_constraint_from i init es z a own ret K M St (polynomial_with i init es z a own (system_refusal i a ret K M))) \/
   exists fresh, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
     (Automatic a::K) ((a,fresh)::M) size allocation_exit.
@@ -593,7 +593,7 @@ Proof.
       rewrite app_nil_r in Whole. rewrite Same,<- Whole in Begin. rewrite <- Whole in Seen.
       pose proof (cache_after_reads _ _ _ _ _ _ Ready Ow Fit Earlier Begin Seen Path
         ltac:(now rewrite Source)) as History.
-      rewrite End in History. left. left. right. exists a. split;[exact History|].
+      rewrite End in History. left. split;[|reflexivity]. left. right. exists a. split;[exact History|].
       right. left. exists key,w,sign,t,cb. split;[reflexivity|]. split;[exact Valid|now rewrite Source].
     + destruct (polynomial_at_lookup _ _ _ _ _ Ready Ow Fit Earlier Prior
         (pre ++ events) pt e suffix picks own out G' cb key w sign t H rho held mem cmd J
@@ -758,7 +758,7 @@ Lemma read_with_replies : forall i init es z a,
      (keep : list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop),
   (forall F L cl (P : Prop), wrap F L cl P -> P /\ keep F L) ->
   (exists bound, operation_with wrap i first own a ret K N Linear.empty (remaining_facts a N bound)) ->
-  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  read_origin i init (List.length es) (fst r) cmd (src held mem) \/
   reading_at i init es z a own ret K N (List.length prefix) (first_builder_call i init es z a ->
     polynomial_with i init es z a own keep [] \/
     exists cl, rejected_read i init es z a own ret (Automatic a::K) ((a,cl)::N) (List.length prefix)) \/
@@ -805,7 +805,7 @@ Proof.
     destruct (impossible_with_reads i init es z a Ready Ow Fit Earlier Prior
       (prefix ++ route ++ events) pt rest arm site0 picks own out F resume L n r b site u rho cmd J held mem
       Cut Begin AtCall After Back End Table Model) as [Done|Next];[now left|].
-    assert (Progress : row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+    assert (Progress : read_origin i init (List.length es) (fst r) cmd (src held mem) \/
       (pending_query i init es z /\ older_dispatch i init es a \/ resumed_constraint i init es z a /\
        after_constraint_from i init es z a own ret K N Linear.empty (polynomial_with i init es z a own (system_refusal i a ret K N))) \/
       exists cl, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
@@ -856,7 +856,7 @@ Proof.
   destruct (read_with_replies i init es z a Ready Ow Fit Earlier Prior
     prefix x start armed entry replies first route own ret K N r b site u rho cmd J held mem
     Start Here Time Walk Tail End Table Path (fun _ _ _ (H : Prop) => H) (fun _ _ => True)
-    (fun _ _ _ _ H => conj H I) Operation) as [Done|[Pending|Exit]];[now left|right;left|right;now right].
+    (fun _ _ _ _ H => conj H I) Operation) as [[Done _]|[Pending|Exit]];[now left|right;left|right;now right].
   refine (reading_map _ _ _ _ _ _ _ _ _ _ _ _ _ Pending).
   intros More First. destruct (More First) as [Found|Fail];[left;exact (polynomial_raw _ _ _ _ _ _ _ _ Found)|now right].
 Qed.
@@ -1008,7 +1008,7 @@ Theorem system_read_since : forall i init es z,
      n < d /\ emitted_result ds limits G Fs P answer) in
   returned \/ builder_at_request i init es z held mem cmd /\
     (receivers_before i init (List.length es) ->
-      returned \/ row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+      returned \/ read_origin i init (List.length es) (fst r) cmd (src held mem) \/
       pending_during i init es z held mem
         (fun size => size = List.length prefix /\ ~host_walk (B.initial i init) prefix first) returned).
 Proof.
@@ -1205,7 +1205,7 @@ Proof.
     prefix post previous armed entry replies sigma own h k K pc pl goal ds limits G Fs P
     q f sp before rest v t r b site u rho cmd J held mem Split Start Tail End Table Context Limits Locals
     Origin Window Goal Valid Bound Facts) as [Done|[Build More]];[now left|].
-  right. split;[exact Build|]. intro Prior. destruct (More Prior) as [Done|[Found|Active]];[now left|right;now left|].
+  right. split;[exact Build|]. intro Prior. destruct (More Prior) as [Done|[[Found _]|Active]];[now left|right;now left|].
   right. right. exact (pending_history _ _ _ _ _ _ _ (fun _ => True) _ _ (fun _ _ => I) (fun q => q) Active).
 Qed.
 

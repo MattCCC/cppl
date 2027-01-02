@@ -270,7 +270,7 @@ Theorem refutes_from_checks_with_result (concrete : bool) : forall i init es z,
      refutes_answer_with_result concrete sys cert answer /\
      ((exists e, answer = Thrown e /\ act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
        (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))) \/
-  row_origin i init (List.length es) (fst r) cmd (src held mem).
+  NativeUnrTableSumCalls.checker_request concrete i init (List.length es) (fst r) cmd (src held mem).
 Proof.
   intros * Ready Ow Fit Earlier cert Checked.
   intros pre post x tau own h ps q pl k K sys v L r b s u rho cmd J held mem c first n M dest act a
@@ -364,7 +364,7 @@ Theorem refutes_until_return_with_result (concrete : bool) : forall i init es z,
      refutes_answer_with_result concrete sys cert answer /\
      ((exists e, answer = Thrown e /\ act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
        (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))) \/
-  row_origin i init (List.length es) (fst r) cmd (src held mem).
+  NativeUnrTableSumCalls.checker_request concrete i init (List.length es) (fst r) cmd (src held mem).
 Proof.
   intros * Ready Ow Fit Earlier Prior.
   intros pre post x tau own h ps q pl k K sys v cert L r b s u rho cmd J held mem.
