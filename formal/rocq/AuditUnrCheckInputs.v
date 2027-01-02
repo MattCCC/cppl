@@ -237,6 +237,14 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.local_assignment
   NativeUnrCheckSlots.moved_write
   NativeUnrCheckSlots.moved_payload
+  NativeUnrCheckSlots.giving_call
+  NativeUnrCheckSlots.giving_entry
+  NativeUnrCheckSlots.direct_client_step
+  NativeUnrCheckSlots.running_transfer
+  NativeUnrCheckSlots.returned_read_step
+  NativeUnrCheckSlots.returned_read
+  NativeUnrCheckSlots.marked_transfer
+  NativeUnrCheckSlots.read_at_return
   NativeUnrCheckSlots.source_change
   NativeUnrCheckSlots.local_origin
   NativeUnrCheckSlots.source_of_release

@@ -910,6 +910,178 @@ Definition source_move i init v b back p val l depth :=
     path_get (List.repeat PSome depth) old = Some payload /\ moved_from payload = VMoved /\
     fetch (memory (src own h)) (Place (root l) (version p) (NativeCxxValue.path l)) = Some payload.
 
+From CppL Require NativeUnrRun NativeUnrMarks NativeUnrCalls.
+
+Lemma giving_call : forall back l, NativeUnrTableClientPath.giving back = Some l ->
+  exists E tau own h j k K,
+    back = (E,(tau,H.PRunning (Invoke j [RMove l] k) K own h)) /\
+    NativeUnrMarks.table_at NativeUnrRun.kernel_marks j = Some NativeUnrMarks.Gives /\
+    NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = None.
+Proof.
+  intros [E [tau [cmd K own h| | |]]] l Given;try discriminate Given.
+  destruct cmd;try discriminate Given. destruct args as [|[| |] [|r args]];try discriminate Given.
+  unfold NativeUnrTableClientPath.giving,NativeUnrTableClientPath.gives_table in Given.
+  cbn [snd] in Given. destruct (NativeUnrMarks.table_at _ _) as [use|] eqn:Mark;try discriminate.
+  destruct use;try discriminate. injection Given as ->. do 7 eexists.
+  split;[reflexivity|]. split;[exact Mark|]. unfold NativeUnrMarks.table_at in Mark.
+  destruct (table_lookup _ _) as [tm|] eqn:Entry;[|discriminate].
+  pose proof (proj1 (forallb_forall _ _) NativeUnrRun.kernel_apart _
+    (NativeUnrMarks.lookup_in _ _ _ _ Entry)) as Absent.
+  cbn [fst] in Absent. destruct (NativeUnrMarks.mark_at _ _);[discriminate Absent|reflexivity].
+Qed.
+
+Lemma giving_entry : forall E tau own h j l k K next,
+  NativeUnrMarks.table_at NativeUnrRun.kernel_marks j = Some NativeUnrMarks.Gives ->
+  NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = None ->
+  B.stepP (E,(tau,H.PRunning (Invoke j [RMove l] k) K own h)) = Some (Action Control,next) ->
+  next = (E,(tau,H.PRunning (Load l (fun x => Return (RVal x))) (Caller k :: K) own h)).
+Proof.
+  intros * Table Absent Step.
+  assert (Call : NativeUnrRun.kernel_enter j [RMove l] = Load l (fun x => Return (RVal x))).
+  { rewrite (NativeUnrRun.kernel_tabled _ _ _ Table). reflexivity. }
+  unfold B.stepP,B.advance,H.ppace,H.pstep in Step. cbn [fst snd H.pperform] in Step.
+  rewrite (NativeUnrTableClientPath.outside_number _ Absent) in Step.
+  injection Step as <-. cbn [fst snd H.parranges]. rewrite NativeUnrCalls.same_entered,Call. reflexivity.
+Qed.
+
+Lemma direct_client_step : forall r v e t w site p,
+  stepP (r,v) = Some (e,(t,w)) ->
+  snd (A.active (fst v)) = AtClient site p -> at_table p = false ->
+  exists other q, snd (A.active (fst w)) = AtClient other q /\ B.stepP p = Some (e,q).
+Proof.
+  intros * Step Active Off.
+  destruct (picked _ _ _ _ _ Step) as (a & Pick & Move).
+  unfold select in Pick. destruct (calling v) as [dest|] eqn:Call.
+  { destruct (called _ _ Call) as (flag & old & c & rs & u & Eq & On). subst v.
+    injection Active as _ ->. congruence. }
+  injection Pick as <-. pose proof (loan_transition _ _ _ Move) as Loan.
+  destruct (A.active (fst v)) as [b point]. cbn [snd] in Active. subst point.
+  destruct (A.active (fst w)) as [flag target]. exact (A.outside_move _ _ _ _ _ _ Off Loan).
+Qed.
+
+Lemma running_transfer : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall pre r v site E tau own h cmd K e back, List.length pre <= n ->
+  runs (initial i init) pre (r,v) ->
+  snd (A.active (fst v)) = AtClient site (E,(tau,H.PRunning cmd K own h)) ->
+  B.stepP (E,(tau,H.PRunning cmd K own h)) = Some (e,back) -> e <> Tick ->
+  let d := (tau,Running cmd K (src own h)) in
+  E = actual i /\ P.observes i v d /\
+  B.observes i (E,(tau,H.PRunning cmd K own h)) d /\
+  exists pi G, reaches drawing reply event count (stepping i) pi (begun i init) d /\ led i G d.
+Proof.
+  intros * Ready Ow Fit Earlier pre r v site E tau own h cmd K e back Len Prefix Active Step Event d.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Prefix [] (reply_at (actual i)) (begun i init)
+      (Stay _ _ _ _) Len (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
+    as (pi & source & Past & View & _).
+  destruct v as [[[b ac] c rs u] [|n0]];cbn [fst A.active snd] in Active;subst ac.
+  2: { destruct (P.pending_tick _ _ _ _ (proj2 View)) as (z & Clock & _).
+       destruct (non_table_step_exact _ _ _ Clock) as [_ Impossible]. congruence. }
+  destruct View as [Base [See Rest]]. cbn [A.client_point] in See,Base. subst c.
+  pose proof (proj1 Base) as Eq. cbn [fst] in Eq. subst E.
+  pose proof (running_source _ _ _ _ _ _ _ Base) as Now. subst source.
+  pose proof Base as (_ & _ & _ & _ & G & Led & _).
+  split;[reflexivity|]. split;[exact (conj Base (conj eq_refl Rest))|]. split;[exact Base|].
+  exists pi,G. now split.
+Qed.
+
+Lemma returned_read_step : forall E tau own h l k K e q,
+  B.stepP (E,(tau,H.PRunning (Load l (fun x => Return (RVal x)))
+      (Caller k :: K) own h)) = Some (e,q) ->
+  e = Fault Access \/ exists payload, e = Action Access /\
+    q = (E,(tau,H.PRunning (Return (RVal payload)) (Caller k :: K) own h)).
+Proof.
+  intros * Step. unfold B.stepP,B.advance,H.ppace,H.pstep in Step.
+  cbn [fst snd H.pperform] in Step.
+  destruct (H.whole _ _) eqn:Full;[injection Step as <- _;now left|].
+  destruct (NativeUnrBufferMachine.resolve _ _ _ _) as [location|];[|injection Step as <- _;now left].
+  destruct (spot_fetch _ _) as [payload|];[|injection Step as <- _;now left].
+  destruct payload;injection Step as <- <-;first [now left|right; eexists;split;reflexivity].
+Qed.
+
+Lemma returned_read : forall i init pi tau own h l k K payload,
+  let c := Load l (fun x => Return (RVal x)) in
+  let d := (tau,Running c (Caller k :: K) (src own h)) in
+  let p := (actual i,(tau,H.PRunning c (Caller k :: K) own h)) in
+  ready i -> reaches drawing reply event count (stepping i) pi (begun i init) d ->
+  B.observes i p d ->
+  B.stepP p = Some (Action Access,(actual i,(tau,H.PRunning (Return (RVal payload))
+    (Caller k :: K) own h))) ->
+  fetch (memory (src own h)) l = Some payload.
+Proof.
+  intros * Ready Past View Step.
+  destruct (client_pace _ _ _ _ _ _ _ Ready Past View eq_refl Step)
+    as (G & y & _ & Pace & _ & Seen).
+  unfold stepping in Pace. rewrite pace_on in Pace.
+  unfold d,c in Pace. cbn [fst snd NativeUnrMachine.step NativeUnrMachine.perform] in Pace.
+  destruct (fetch _ _) as [val|] eqn:Read;[|discriminate].
+  destruct val;try discriminate Pace;injection Pace as <-;cbn [snd] in Seen;inversion Seen;reflexivity.
+Qed.
+
+Lemma marked_transfer : forall r v e t w l,
+  stepP (r,v) = Some (e,(t,w)) -> snd (snd t) = Some l -> e <> Fault Access.
+Proof.
+  intros * Step Mark ->. unfold stepP in Step.
+  destruct (select _ _) as [a|];[|discriminate].
+  destruct (P.stepP _) as [[ev y]|];[|discriminate].
+  destruct (prepare _ _) as [heap0|];[|discriminate].
+  injection Step as -> <- _. unfold next_return in Mark. cbn [snd] in Mark.
+  destruct (A.active (fst a)) as [flag []];discriminate.
+Qed.
+
+Definition returned_payload i init es z l :=
+  exists prefix r v t w u x post site back E tau own h j k K pi G payload,
+    let source := Load l (fun x => Return (RVal x)) in
+    let d := (tau,Running source (Caller k :: K) (src own h)) in
+    es = prefix ++ Action Control :: Action Access :: post /\
+    runs (initial i init) prefix (r,v) /\ stepP (r,v) = Some (Action Control,(t,w)) /\
+    stepP (t,w) = Some (Action Access,(u,x)) /\ runs (u,x) post z /\
+    snd (A.active (fst v)) = AtClient site (E,(tau,H.PRunning (Invoke j [RMove l] k) K own h)) /\
+    NativeUnrMarks.table_at NativeUnrRun.kernel_marks j = Some NativeUnrMarks.Gives /\
+    E = actual i /\ snd (A.active (fst w)) =
+      AtClient back (E,(tau,H.PRunning source (Caller k :: K) own h)) /\
+    P.observes i w d /\ reaches drawing reply event count (stepping i) pi (begun i init) d /\
+    led i G d /\ fetch (memory (src own h)) l = Some payload /\
+    (exists next, snd (A.active (fst x)) =
+      AtClient next (E,(tau,H.PRunning (Return (RVal payload)) (Caller k :: K) own h))) /\
+    forall front q tail, post = front ++ tail -> runs (u,x) front q -> snd (snd (fst q)) = Some l.
+
+Lemma read_at_return : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall es z y l, List.length es <= n -> named_return i init es z l ->
+  stepP z = Some (EndCell (root l),y) -> returned_payload i init es z l.
+Proof.
+  intros * Ready Ow Fit Earlier es z y l Len
+    (pre & r & v & t & w & post & Cut & Prefix & One & End & [_ (site & client & At & Given)] & Hold) Last.
+  destruct (giving_call _ _ Given) as (E & tau & own & h & j & k & K & Eq & Table & Absent).
+  subst client.
+  assert (Off : at_table (E,(tau,H.PRunning (Invoke j [RMove l] k) K own h)) = false)
+    by (change (table_member j = false);unfold table_member;now rewrite Table).
+  destruct (direct_client_step _ _ _ _ _ _ _ One At Off) as (back & entered & Active & Move).
+  rewrite (giving_entry _ _ _ _ _ _ _ _ _ Table Absent Move) in Active.
+  destruct post as [|e post].
+  { inversion End as [|];subst z. destruct y as [u x].
+    destruct (direct_client_step _ _ _ _ _ _ _ Last Active eq_refl) as (other & q & _ & Step).
+    destruct (returned_read_step _ _ _ _ _ _ _ _ _ Step) as [Bad|(_ & Bad & _)];discriminate. }
+  inversion End as [|? ? [u x] ? ? Step Rest];subst.
+  destruct (direct_client_step _ _ _ _ _ _ _ Step Active eq_refl) as (other & q & Target & Next).
+  destruct (returned_read_step _ _ _ _ _ _ _ _ _ Next) as [Bad|(payload & -> & Eq)].
+  { exfalso. refine (marked_transfer _ _ _ _ _ l Step _ Bad).
+    apply (Hold [e] (u,x) post eq_refl). econstructor;[exact Step|constructor]. }
+  subst q. assert (Size : List.length (pre ++ [Action Control]) <= n)
+    by (rewrite length_app in Len |- *;cbn [List.length] in Len |- *;lia).
+  destruct (running_transfer _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ _ _ Size
+    (one_more _ _ _ _ _ Prefix One) Active Next ltac:(discriminate))
+    as (Eq & View & Seen & pi & G & Past & Led). subst E.
+  pose proof (returned_read _ _ _ _ _ _ _ _ _ _ Ready Past Seen Next) as Read.
+  exists pre,r,v,t,w,u,x,post,site,back,(actual i),tau,own,h,j,k,K,pi,G,payload.
+  refine (conj eq_refl (conj Prefix (conj One (conj Step (conj Rest (conj At (conj Table
+    (conj eq_refl (conj Active (conj View (conj Past (conj Led (conj Read
+      (conj (ex_intro _ other Target) _)))))))))))))).
+  intros front node tail Split Run.
+  apply (Hold (Action Access :: front) node tail);[now rewrite Split|econstructor;eassumption].
+Qed.
+
 Lemma source_change : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n ->
   forall pre r v t w b site back p val addr q l depth, List.length pre <= n ->
@@ -927,20 +1099,13 @@ Proof.
     as (Off & Call & NotTable & [next Step] & Outside).
   split;[exact Off|]. split;[exact Call|]. split;[exact NotTable|].
   destruct (local_assignment _ _ _ _ Step Outside) as (E & tau & own & h & k & K & ->).
-  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Prefix [] (reply_at (actual i)) (begun i init)
-      (Stay _ _ _ _) Len (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
-    as (pi & source & Past & View & _).
-  destruct v as [[ac c rs u] [|n0]];cbn [fst A.active] in Active;subst ac.
-  2: { destruct (P.pending_tick _ _ _ _ (proj2 View)) as (z & Tick & _).
-       destruct (non_table_step_exact _ _ _ Tick) as [_ Impossible]. congruence. }
-  destruct View as [Base [See Rest]]. cbn [A.client_point] in See,Base. subst c.
-  pose proof (proj1 Base) as Eq. cbn [fst] in Eq. subst E.
-  pose proof (running_source _ _ _ _ _ _ _ Base) as Now. subst source.
-  pose proof Base as (_ & _ & _ & _ & G & Led & _).
+  destruct (running_transfer _ _ _ Ready Ow Fit Earlier _ _ _ site _ _ _ _ _ _ _ _ Len Prefix
+    ltac:(rewrite Active;reflexivity) Step ltac:(discriminate))
+    as (Eq & View & _ & pi & G & Past & Led). subst E.
   destruct (moved_write _ _ _ _ _ _ _ _ _ Ow Led Auto Get) as (old & Read & Moved).
   rewrite (proj2 Moved) in Get.
   destruct (moved_payload _ _ Get) as (payload & At & Lost).
-  exists tau,own,h,k,K,pi,G,old,payload. split;[reflexivity|]. split;[exact (conj Base (conj eq_refl Rest))|].
+  exists tau,own,h,k,K,pi,G,old,payload. split;[reflexivity|]. split;[exact View|].
   refine (conj Past (conj Led (conj Read (conj (proj1 Moved) (conj (proj2 Moved)
     (conj At (conj Lost _))))))).
   unfold fetch,current in Read |- *. cbn [root version NativeCxxValue.path].
@@ -955,7 +1120,7 @@ Definition accountable_local i init pre (r : NativeUnrTableRouting.store) (v : P
     Forall (fun st => st = PSome) (NativeCxxValue.path l) /\
     ((exists site back, snd (snd r) = Some l /\ snd (A.active (fst v)) = AtClient site back /\
        e = EndCell (root l) /\ fst t = end_cell (moved (fst r) l VMoved) (root l) /\
-       named_return i init pre (r,v) l)
+       named_return i init pre (r,v) l /\ returned_payload i init pre (r,v) l)
      \/ (exists b site back p val depth, A.active (fst v) = (b,AtClient site back) /\
        e = ChangeCell false p val /\ fst t = moved (fst r) p val /\
        (forall D, moved D p val = vacate D (NativeCxxValue.member l F_terms)) /\
@@ -975,7 +1140,9 @@ Proof.
   pose proof (NativeUnrTableDonors.header_path _ _ _ (NativeUnrTableDonors.run_shape _ _ _ _ _ Run) Addr) as Auto.
   exists l. split;[exact Given|]. split;[exact Auto|].
   destruct Local as [(site & back & Mark & Active & -> & End)|(b & site & back & p & val & Active & -> & Effect & Transfer)].
-  - left. exists site,back. exact (conj Mark (conj Active (conj eq_refl (conj End (prior_return _ _ _ _ _ Run Mark))))).
+  - left. exists site,back. pose proof (prior_return _ _ _ _ _ Run Mark) as Gave.
+    exact (conj Mark (conj Active (conj eq_refl (conj End (conj Gave
+      (read_at_return _ _ _ Ready Ow Fit Earlier _ _ _ _ Len Gave One)))))).
   - right.
     assert (Gone : addresses (moved (fst r) p val) (NativeCxxValue.member l F_terms) = None)
       by (rewrite Transfer;exact (vacated_header _ _ _ Given)).
