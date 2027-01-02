@@ -16,6 +16,7 @@ From CppL Require NativeUnrHistory NativeCxxLogic NativeUnrInputBoxes NativeUnrP
   NativeUnrPrimitiveReferences NativeUnrPrimitiveAlgorithms NativeCxxHeap NativeCxxHeapLogic
   NativeUnrSpecialStores NativeUnrCallCoverage NativeUnrIntegratedOrder NativeUnrBufferReply
   NativeUnrFrameRepresentation NativeUnrFrameHistory NativeUnrFramePlacement NativeUnrFrameCleanup.
+From CppL Require NativeUnrFrameGrowth NativeUnrFrameAppend NativeUnrFrameScope NativeUnrFrameStable.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -204,7 +205,13 @@ Definition storage prior i sigma pi es u :=
       | PRunning (Invoke j args k) K own h =>
           (j = 83%positive -> built_frame prior i sigma pi es P rho args k K own h) /\
           (j = 88%positive -> join own 88 args = JMember ->
-            NativeUnrFrameCleanup.disposed prior i sigma pi es P rho args k K own h)
+            NativeUnrFrameCleanup.disposed prior i sigma pi es P rho args k K own h) /\
+          (j = 95%positive -> join own 95 args = JMember ->
+            NativeUnrFrameGrowth.capacity prior i sigma pi es P rho args k K own h) /\
+          ((j = 96 \/ j = 97)%positive -> join own j args = JMember ->
+            NativeUnrFrameAppend.appended prior i sigma pi es P rho j args k K own h) /\
+          (NativeUnrFrameStable.stable j -> join own j args = JMember ->
+            NativeUnrFrameStable.returned prior i sigma pi es P rho j args k K own h)
       | PInside m (BRunning (BAcquire ds k) K h) =>
           let n := next (client h) in
           let stop := match serve A n 0 ds with
@@ -261,9 +268,17 @@ Proof.
     split; [exact Reply|]. split.
     + rewrite answered_environment. exact (NativeUnrBufferReply.reply_serves A pi n Reply 0 needs).
     + exact (conj (paid_here _ _ _ _) (proj2 (Next _ _ Step))).
-  - split; intro Entry; rewrite Entry in Path.
-    + exact (frame_construction prior _ _ _ _ _ _ _ _ _ _ _ Begin Path).
-    + exact (NativeUnrFrameCleanup.destruction prior _ _ _ _ _ _ _ _ _ _ _ Begin Path).
+  - split.
+    + intro Entry. rewrite Entry in Path. exact (frame_construction prior _ _ _ _ _ _ _ _ _ _ _ Begin Path).
+    + split.
+      * intro Entry. rewrite Entry in Path.
+        exact (NativeUnrFrameCleanup.destruction prior _ _ _ _ _ _ _ _ _ _ _ Begin Path).
+      * split.
+        -- intro Entry. rewrite Entry in Path.
+           exact (NativeUnrFrameGrowth.reserve prior _ _ _ _ _ _ _ _ _ _ _ Begin Path).
+        -- split.
+           ++ exact (NativeUnrFrameAppend.push_back prior _ _ _ _ _ _ _ _ _ _ _ _ Begin Path).
+           ++ exact (NativeUnrFrameStable.dispatch prior _ _ _ _ _ _ _ _ _ _ _ _ Begin Path).
   - destruct b; try exact I;
       unfold stepP, advance, ppace in Next;
       cbn [fst snd pstep pleave bstep NativeUnrBufferMachine.perform parranges] in Next.
@@ -331,6 +346,7 @@ Definition finished prior f i sigma pi es u :=
   checked_growth u /\ memory_at u /\ frame_layout u /\
   NativeUnrFrameHistory.accounted prior i sigma es u /\
   NativeUnrFramePlacement.addresses prior i sigma es u /\ storage prior i sigma pi es u /\
+  NativeUnrFrameScope.closed prior i sigma pi es u /\
   NativeUnrRetirement.ended es u /\
   NativeUnrMemberOrders.arguments_at prior i sigma pi es u /\
   NativeUnrRelocationOrder.ordered prior i sigma pi es u /\
@@ -383,6 +399,11 @@ Proof.
   pose proof (NativeUnrFrameHistory.prefix prior _ _ _ _ _ _ Begin Prefix) as Ledger.
   split; [exact Ledger|]. split; [exact (NativeUnrFramePlacement.prefix _ _ _ _ _ Ledger)|].
   split; [exact (allocation prior _ _ _ _ _ _ Begin Prefix)|].
+  split.
+  { destruct (original prior _ _ Begin) as (arg & Entry & Symbol & _).
+    change (Some (named i pi) = Some arg) in Entry. injection Entry as <-.
+    assert (At : symbol i = f) by (destruct i; exact Symbol).
+    rewrite <- At in Begin. exact (NativeUnrFrameScope.both prior _ _ _ _ _ Begin Prefix). }
   split; [exact (NativeUnrRetirement.prefix prior _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrMemberOrders.both_orders prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrRelocationOrder.both_orders prior _ _ _ _ _ _ Begin Prefix)|].
